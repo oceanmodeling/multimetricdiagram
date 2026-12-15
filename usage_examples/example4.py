@@ -14,14 +14,14 @@ from example_data import (
 
 import multimetricdiagram as mmd
 
-fig, ax_polar, _ = mmd.make_fig_axes()  # legend axes not used
+surface = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)]
+bottom = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempBottomMod, TempBottomObs)]
+fig, ax_polar, _ = mmd.make_fig_axes(surface + bottom)  # legend axes not used
 style = {'marker': 's', 'color': 'b'}
 for i, stn in enumerate(stnslist):
-    surface = mmd.calculate_metrics(TempSurfaceMod[i], TempSurfaceObs[i])
-    mmd.add_markerstick(ax_polar, surface, label_info={'text': stn})
-    bottom = mmd.calculate_metrics(TempBottomMod[i], TempBottomObs[i])
+    mmd.add_markerstick(ax_polar, surface[i], label_info={'text': stn})
     labels = [{'text': stn, 'position': 'beside'}, {'text': depth[i], 'position': 'inside'}]
-    mmd.add_markerstick(ax_polar, bottom, markerstick_style=style, label_info=labels)
+    mmd.add_markerstick(ax_polar, bottom[i], markerstick_style=style, label_info=labels)
 legend_labels = [{'text': 'StnID', 'position': 'beside'},
                  {'text': 'Depth [m]', 'position': 'inside'}]
 mmd.add_labeledmarker_legend(ax_polar, [

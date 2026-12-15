@@ -5,16 +5,19 @@
 
 The examples use these lists, one entry per station: `stnslist` (station names), `depth` (bottom depths), `TempSurfaceMod`/`TempSurfaceObs` and `TempBottomMod`/`TempBottomObs` (temperature time series, arrays of shape `(n,)`), and `CurrentSurfaceMod`/`CurrentSurfaceObs` (velocity time series, arrays of shape `(n, 2)`). Runnable versions are in the `usage_examples` folder: `example1.py` to `example6.py`, with synthetic data from `example_data.py`. Run them from that folder, e.g. `python example1.py`; each saves its plot there (`example1.png`, ...).
 
+In every example the metrics are computed first, then passed to `make_fig_axes()`. In Ex 1 to 5 it uses them to omit the CC < 0 ring of the diagram when no CC is negative, which leaves more room for the markersticks.
+
 ## Ex 1: Single Group, Default Style
 
-One group of model-observation pairs; default marker style, no marker labels; legend in the legend axes above the diagram; legend by Matplotlib's built-in `ax.legend()`, simpler and more direct than `add_labeledmarker_legend()` because no marker labels are needed.
+One group of model-observation pairs; default marker style, no marker labels; legend in the legend axes above the diagram; legend by Matplotlib's built-in `ax.legend()`, simpler and more direct than `add_labeledmarker_legend()` because no marker labels are needed. No CC is negative, so the CC < 0 ring is omitted.
 
 ```python
 import multimetricdiagram as mmd
 
-fig, ax_polar, ax_legend = mmd.make_fig_axes()
-for mod, obs in zip(TempSurfaceMod, TempSurfaceObs):
-    ms = mmd.add_markerstick(ax_polar, mmd.calculate_metrics(mod, obs))
+metrics = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)]
+fig, ax_polar, ax_legend = mmd.make_fig_axes(metrics)
+for m in metrics:
+    ms = mmd.add_markerstick(ax_polar, m)
 ax_legend.legend([ms.marker], ['Near-Surface Temperature'], loc='center')
 fig.savefig('example1.png', dpi=300)
 ```
@@ -28,9 +31,10 @@ Same as Ex 1, but: one label per markerstick; labeledmarker legend.
 ```python
 import multimetricdiagram as mmd
 
-fig, ax_polar, ax_legend = mmd.make_fig_axes()
-for stn, mod, obs in zip(stnslist, TempSurfaceMod, TempSurfaceObs):
-    mmd.add_markerstick(ax_polar, mmd.calculate_metrics(mod, obs), label_info={'text': stn})
+metrics = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)]
+fig, ax_polar, ax_legend = mmd.make_fig_axes(metrics)
+for stn, m in zip(stnslist, metrics):
+    mmd.add_markerstick(ax_polar, m, label_info={'text': stn})
 legend_entry = {'label': 'Near-Surface Temperature', 'label_info': {'text': 'StnID'}}
 mmd.add_labeledmarker_legend(ax_legend, legend_entry, loc='center')
 fig.savefig('example2.png', dpi=300)
@@ -40,18 +44,17 @@ fig.savefig('example2.png', dpi=300)
 
 ## Ex 3: Two Labels per Markerstick, Custom Style, Legend on Polar Axes
 
-Same as Ex 2, but: near-bottom temperature; two labels per markerstick; custom markerstick style; legend at lower left on polar axes.
+Same as Ex 2, but: near-bottom temperature; two labels per markerstick; custom markerstick style; legend at lower left on polar axes. The CC < 0 ring is kept because one CC is negative (station D04).
 
 ```python
 import multimetricdiagram as mmd
 
-fig, ax_polar, _ = mmd.make_fig_axes()  # legend axes not used
+metrics = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempBottomMod, TempBottomObs)]
+fig, ax_polar, _ = mmd.make_fig_axes(metrics)  # legend axes not used
 style = {'marker': 's', 'color': 'b'}
-for stn, z, mod, obs in zip(stnslist, depth, TempBottomMod, TempBottomObs):
+for stn, z, m in zip(stnslist, depth, metrics):
     labels = [{'text': stn, 'position': 'beside'}, {'text': z, 'position': 'inside'}]
-    mmd.add_markerstick(
-        ax_polar, mmd.calculate_metrics(mod, obs), markerstick_style=style, label_info=labels
-    )
+    mmd.add_markerstick(ax_polar, m, markerstick_style=style, label_info=labels)
 legend_labels = [
     {'text': 'StnID', 'position': 'beside'},
     {'text': 'Depth [m]', 'position': 'inside'},
@@ -75,14 +78,14 @@ Groups of Ex 2 and Ex 3 superposed on one diagram; labeledmarker legend with two
 ```python
 import multimetricdiagram as mmd
 
-fig, ax_polar, _ = mmd.make_fig_axes()  # legend axes not used
+surface = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)]
+bottom = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempBottomMod, TempBottomObs)]
+fig, ax_polar, _ = mmd.make_fig_axes(surface + bottom)  # legend axes not used
 style = {'marker': 's', 'color': 'b'}
 for i, stn in enumerate(stnslist):
-    surface = mmd.calculate_metrics(TempSurfaceMod[i], TempSurfaceObs[i])
-    mmd.add_markerstick(ax_polar, surface, label_info={'text': stn})
-    bottom = mmd.calculate_metrics(TempBottomMod[i], TempBottomObs[i])
+    mmd.add_markerstick(ax_polar, surface[i], label_info={'text': stn})
     labels = [{'text': stn, 'position': 'beside'}, {'text': depth[i], 'position': 'inside'}]
-    mmd.add_markerstick(ax_polar, bottom, markerstick_style=style, label_info=labels)
+    mmd.add_markerstick(ax_polar, bottom[i], markerstick_style=style, label_info=labels)
 legend_labels = [
     {'text': 'StnID', 'position': 'beside'},
     {'text': 'Depth [m]', 'position': 'inside'},
@@ -107,18 +110,20 @@ fig.savefig('example4.png', dpi=300)
 
 ## Ex 5: Vector Inputs & Crowded Markersticks
 
-Vector inputs (near-surface current); six model-observation pairs whose markersticks crowd together, labels repositioned by `adjust_markerstick_labels()` to avoid overlap (with leader lines back to their markers).
+Vector inputs (near-surface current); six model-observation pairs whose markersticks crowd together, labels repositioned by `adjust_markerstick_labels()` to avoid overlap (with leader lines back to their markers). No CC is negative, so the CC < 0 ring is omitted.
 
 ```python
 import multimetricdiagram as mmd
 
-fig, ax_polar, _ = mmd.make_fig_axes()  # legend axes not used
+metrics = [
+    mmd.calculate_metrics(mod, obs) for mod, obs in zip(CurrentSurfaceMod, CurrentSurfaceObs)
+]
+fig, ax_polar, _ = mmd.make_fig_axes(metrics)  # legend axes not used
 style = {'marker': '^'}
 results = []
-for stn, mod, obs in zip(stnslist, CurrentSurfaceMod, CurrentSurfaceObs):
-    metrics = mmd.calculate_metrics(mod, obs)
+for stn, m in zip(stnslist, metrics):
     results.append(
-        mmd.add_markerstick(ax_polar, metrics, markerstick_style=style, label_info={'text': stn})
+        mmd.add_markerstick(ax_polar, m, markerstick_style=style, label_info={'text': stn})
     )
 mmd.adjust_markerstick_labels(ax_polar, results)
 legend_entry = {

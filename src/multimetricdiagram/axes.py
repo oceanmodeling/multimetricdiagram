@@ -284,7 +284,8 @@ def _page_scale(r_max):
 
 def _vd(theta_deg, r):
     """|VD| = 1 - VS at diagram position (theta in degrees, r = URMSD/SDQ)."""
-    # singular on r = 1 (CC = 0 there, so VS is not encoded); the white unit circle covers it
+    # singular on r = 1 (CC = 0 there, so VS is not encoded); the white unit circle, or with one
+    # ring the outer boundary, covers it
     alpha = np.abs((theta_deg - 90.0) / 135.0)
     base = np.abs(1 - r**2)
     return 1 - base**alpha
