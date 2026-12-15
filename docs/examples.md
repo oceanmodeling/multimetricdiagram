@@ -1,0 +1,162 @@
+# Usage Examples
+
+!!! tip "DPI"
+    Save figures at `dpi=300` or more for clear images (the layout does not depend on `dpi`; matplotlib's default is 100 dpi).
+
+The examples use these lists, one entry per station: `stnslist` (station names), `depth` (bottom depths), `TempSurfaceMod`/`TempSurfaceObs` and `TempBottomMod`/`TempBottomObs` (temperature time series, arrays of shape `(n,)`), and `CurrentSurfaceMod`/`CurrentSurfaceObs` (velocity time series, arrays of shape `(n, 2)`). Runnable versions are in the `usage_examples` folder: `example1.py` to `example6.py`, with synthetic data from `example_data.py`. Run them from that folder, e.g. `python example1.py`; each saves its plot there (`example1.png`, ...).
+
+## Ex 1: Single Group, Default Style
+
+One group of model-observation pairs; default marker style, no marker labels; legend in the legend axes above the diagram; legend by Matplotlib's built-in `ax.legend()`, simpler and more direct than `add_labeledmarker_legend()` because no marker labels are needed.
+
+```python
+import multimetricdiagram as mmd
+
+fig, ax_polar, ax_legend = mmd.make_fig_axes()
+for mod, obs in zip(TempSurfaceMod, TempSurfaceObs):
+    ms = mmd.add_markerstick(ax_polar, mmd.calculate_metrics(mod, obs))
+ax_legend.legend([ms.marker], ['Near-Surface Temperature'], loc='center')
+fig.savefig('example1.png', dpi=300)
+```
+
+![Example 1: Single group of near-surface temperature markersticks, default style](assets/example1.png)
+
+## Ex 2: One Label per Markerstick & Labeled-Marker Legend
+
+Same as Ex 1, but: one label per markerstick; labeledmarker legend.
+
+```python
+import multimetricdiagram as mmd
+
+fig, ax_polar, ax_legend = mmd.make_fig_axes()
+for stn, mod, obs in zip(stnslist, TempSurfaceMod, TempSurfaceObs):
+    mmd.add_markerstick(ax_polar, mmd.calculate_metrics(mod, obs), label_info={'text': stn})
+legend_entry = {'label': 'Near-Surface Temperature', 'label_info': {'text': 'StnID'}}
+mmd.add_labeledmarker_legend(ax_legend, legend_entry, loc='center')
+fig.savefig('example2.png', dpi=300)
+```
+
+![Example 2: Single group with one label per markerstick and labeled-marker legend](assets/example2.png)
+
+## Ex 3: Two Labels per Markerstick, Custom Style, Legend on Polar Axes
+
+Same as Ex 2, but: near-bottom temperature; two labels per markerstick; custom markerstick style; legend at lower left on polar axes.
+
+```python
+import multimetricdiagram as mmd
+
+fig, ax_polar, _ = mmd.make_fig_axes()  # legend axes not used
+style = {'marker': 's', 'color': 'b'}
+for stn, z, mod, obs in zip(stnslist, depth, TempBottomMod, TempBottomObs):
+    labels = [{'text': stn, 'position': 'beside'}, {'text': z, 'position': 'inside'}]
+    mmd.add_markerstick(
+        ax_polar, mmd.calculate_metrics(mod, obs), markerstick_style=style, label_info=labels
+    )
+legend_labels = [
+    {'text': 'StnID', 'position': 'beside'},
+    {'text': 'Depth [m]', 'position': 'inside'},
+]
+legend_entry = {
+    'label': 'Near-Bottom Temperature',
+    'markerstick_style': style,
+    'label_info': legend_labels,
+}
+# legend inside the diagram: its upper-left corner at (0.02, 0.42), in fractions of ax_polar
+mmd.add_labeledmarker_legend(ax_polar, legend_entry, loc='upper left', bbox_to_anchor=(0.02, 0.42))
+fig.savefig('example3.png', dpi=300)
+```
+
+![Example 3: Near-bottom temperature with two labels per markerstick, custom style, and legend on polar axes](assets/example3.png)
+
+## Ex 4: Two Groups Superposed on One Diagram
+
+Groups of Ex 2 and Ex 3 superposed on one diagram; labeledmarker legend with two items (one `add_labeledmarker_legend()` call, 2-item list passed); legend at lower left on polar axes.
+
+```python
+import multimetricdiagram as mmd
+
+fig, ax_polar, _ = mmd.make_fig_axes()  # legend axes not used
+style = {'marker': 's', 'color': 'b'}
+for i, stn in enumerate(stnslist):
+    surface = mmd.calculate_metrics(TempSurfaceMod[i], TempSurfaceObs[i])
+    mmd.add_markerstick(ax_polar, surface, label_info={'text': stn})
+    bottom = mmd.calculate_metrics(TempBottomMod[i], TempBottomObs[i])
+    labels = [{'text': stn, 'position': 'beside'}, {'text': depth[i], 'position': 'inside'}]
+    mmd.add_markerstick(ax_polar, bottom, markerstick_style=style, label_info=labels)
+legend_labels = [
+    {'text': 'StnID', 'position': 'beside'},
+    {'text': 'Depth [m]', 'position': 'inside'},
+]
+mmd.add_labeledmarker_legend(
+    ax_polar,
+    [
+        {'label': 'Near-Surface Temperature', 'label_info': {'text': 'StnID'}},
+        {
+            'label': 'Near-Bottom Temperature',
+            'markerstick_style': style,
+            'label_info': legend_labels,
+        },
+    ],
+    loc='upper left',
+    bbox_to_anchor=(0.02, 0.42),
+)
+fig.savefig('example4.png', dpi=300)
+```
+
+![Example 4: Near-surface and near-bottom temperature superposed on one diagram](assets/example4.png)
+
+## Ex 5: Vector Inputs & Crowded Markersticks
+
+Vector inputs (near-surface current); six model-observation pairs whose markersticks crowd together, labels repositioned by `adjust_markerstick_labels()` to avoid overlap (with leader lines back to their markers).
+
+```python
+import multimetricdiagram as mmd
+
+fig, ax_polar, _ = mmd.make_fig_axes()  # legend axes not used
+style = {'marker': '^'}
+results = []
+for stn, mod, obs in zip(stnslist, CurrentSurfaceMod, CurrentSurfaceObs):
+    metrics = mmd.calculate_metrics(mod, obs)
+    results.append(
+        mmd.add_markerstick(ax_polar, metrics, markerstick_style=style, label_info={'text': stn})
+    )
+mmd.adjust_markerstick_labels(ax_polar, results)
+legend_entry = {
+    'label': 'Near-Surface Current',
+    'markerstick_style': style,
+    'label_info': {'text': 'StnID'},
+}
+mmd.add_labeledmarker_legend(ax_polar, legend_entry, loc='upper left', bbox_to_anchor=(0.02, 0.42))
+fig.savefig('example5.png', dpi=300)
+```
+
+![Example 5: Vector inputs with crowded markersticks repositioned by adjust_markerstick_labels()](assets/example5.png)
+
+## Ex 6: Taylor Diagram
+
+Same as Ex 2, but on a Taylor diagram (`multimetricdiagram.alt.taylor`). The metrics are passed to `make_fig_axes()` so it can choose one- or two-quadrant variant, and the outer radius. Two example figures: `patternonly=True`, bias set to zero, only markers with no bias sticks (`example6_patternonly.png`); then default (`patternonly=False`) so bias sticks are shown (`example6.png`). In the latter, note the stations appear in different order, by distance of stick end to star, compared to Ex 2; the ordering is by NSE here and by DIAS in Ex 2.
+
+```python
+import multimetricdiagram as mmd
+
+taylor = mmd.alt.taylor
+for patternonly in (True, False):
+    metrics = [
+        taylor.calculate_metrics(mod, obs, patternonly=patternonly)
+        for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)
+    ]
+    fig, ax_polar, ax_legend = taylor.make_fig_axes(metrics=metrics, patternonly=patternonly)
+    for stn, m in zip(stnslist, metrics):
+        taylor.add_markerstick(ax_polar, m, label_info={'text': stn})
+    legend_entry = {'label': 'Near-Surface Temperature', 'label_info': {'text': 'StnID'}}
+    taylor.add_labeledmarker_legend(ax_legend, legend_entry, loc='center')
+    fig.savefig('example6_patternonly.png' if patternonly else 'example6.png', dpi=300)
+```
+
+**`patternonly=True`** (markers only, no bias sticks):
+
+![Example 6 (patternonly=True): Taylor diagram without bias sticks](assets/example6_patternonly.png)
+
+**`patternonly=False`** (default, with bias sticks):
+
+![Example 6 (patternonly=False): Taylor diagram with bias sticks](assets/example6.png)

@@ -1,6 +1,6 @@
 # Ex 2: Same as Ex 1, but: one label per markerstick; labeledmarker legend.
 
-"""Ex 2 of the README usage examples, with synthetic data (example_data.py)."""
+"""Ex 2 of the documentation usage examples, with synthetic data (example_data.py)."""
 
 from example_data import TempSurfaceMod, TempSurfaceObs, stnslist
 

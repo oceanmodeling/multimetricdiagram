@@ -31,10 +31,12 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/oceanmodeling/multimetricdiagram"
+Documentation = "https://oceanmodeling.github.io/multimetricdiagram/"
 Repository = "https://github.com/oceanmodeling/multimetricdiagram"
 Issues = "https://github.com/oceanmodeling/multimetricdiagram/issues"
 
 [project.optional-dependencies]
+docs = ["zensical", "mkdocstrings-python"]
 test = ["pytest", "pytest-cov"]
 dev = ["ruff", "pylint"]
 
@@ -52,5 +54,5 @@ line-length = 99
 
 [tool.ruff.format]
 quote-style = "preserve"
-# the usage examples mirror the README code blocks, formatted by hand: lint them, don't format
+# the usage examples follow docs/examples.md, formatted by hand: lint them, don't format
 exclude = ["usage_examples/*"]

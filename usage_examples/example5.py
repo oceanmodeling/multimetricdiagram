@@ -1,7 +1,7 @@
 # Ex 5: Vector inputs (near-surface current); six model-observation pairs whose markersticks
 # crowd together, labels repositioned by adjust_markerstick_labels() to avoid overlap.
 
-"""Ex 5 of the README usage examples, with synthetic data (example_data.py)."""
+"""Ex 5 of the documentation usage examples, with synthetic data (example_data.py)."""
 
 from example_data import CurrentSurfaceMod, CurrentSurfaceObs, stnslist
 

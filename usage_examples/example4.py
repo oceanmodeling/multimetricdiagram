@@ -1,7 +1,7 @@
 # Ex 4: Groups of Ex 2 and Ex 3 superposed on one diagram; labeledmarker legend with two items
 # (one add_labeledmarker_legend() call, 2-item list passed); legend at lower left on polar axes.
 
-"""Ex 4 of the README usage examples, with synthetic data (example_data.py)."""
+"""Ex 4 of the documentation usage examples, with synthetic data (example_data.py)."""
 
 from example_data import (
     TempBottomMod,
