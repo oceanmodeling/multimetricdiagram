@@ -30,7 +30,8 @@ TAYLOR_KEYS = [
 ]
 
 DIAGRAMS = {
-    "mmd": (mmd.make_fig_axes, {}),
+    "mmd-2rings": (mmd.make_fig_axes, {"metrics": [], "rings": 2}),
+    "mmd-1ring": (mmd.make_fig_axes, {"metrics": [], "rings": 1}),
     "taylor-1q": (taylor.make_fig_axes, {"quadrants": 1}),
     "taylor-2q": (taylor.make_fig_axes, {"quadrants": 2}),
 }
@@ -68,7 +69,7 @@ def test_true_returns_four_items_with_the_listed_keys(diagram):
     assert len(out) == 4
     fig, ax_polar, ax_legend, artists = out
     assert isinstance(artists, dict)
-    assert list(artists) == (MMD_KEYS if name == "mmd" else TAYLOR_KEYS)
+    assert list(artists) == (MMD_KEYS if name.startswith("mmd") else TAYLOR_KEYS)
     assert ax_polar in fig.axes and ax_legend in fig.axes
 
 

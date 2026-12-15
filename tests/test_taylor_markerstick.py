@@ -133,7 +133,7 @@ def test_osd_mismatch_raises():
 
 
 def test_axes_not_from_taylor_raises():
-    _fig, ax, _l = mmd.make_fig_axes()
+    _fig, ax, _l = mmd.make_fig_axes([])
     with pytest.raises(ValueError, match=r"taylor.make_fig_axes\(\)"):
         taylor.add_markerstick(ax, _tm(1.0, 1.0, 0.8, 0.1))
 

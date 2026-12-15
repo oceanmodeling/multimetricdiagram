@@ -113,7 +113,7 @@ def test_taylor_passes_period_through():
 
 def test_add_markerstick_accepts_period_metrics():
     mod, obs = _wrap(TRUTH_MOD, 360), _wrap(TRUTH_OBS, 360)
-    _, ax, _ = mmd.make_fig_axes()
+    _, ax, _ = mmd.make_fig_axes([])
     mmd.add_markerstick(ax, mmd.calculate_metrics(mod, obs, period=360))
     m = taylor.calculate_metrics(mod, obs, period=360)
     _, ax, _ = taylor.make_fig_axes(metrics=[m])

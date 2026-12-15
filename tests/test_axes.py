@@ -10,7 +10,7 @@ import multimetricdiagram as mmd
 
 
 def test_make_fig_axes_returns_figure_polar_and_legend_axes():
-    fig, ax_polar, ax_legend = mmd.make_fig_axes()
+    fig, ax_polar, ax_legend = mmd.make_fig_axes([])
     assert isinstance(fig, Figure)
     assert isinstance(ax_polar, PolarAxes)
     assert not isinstance(ax_legend, PolarAxes)
@@ -25,8 +25,9 @@ def test_make_fig_axes_returns_figure_polar_and_legend_axes():
 @pytest.fixture(scope="module")
 def default_and_overridden():
     """A default diagram and one with layout, grid_info and vdcc_info overrides."""
-    default = mmd.make_fig_axes()
+    default = mmd.make_fig_axes([])
     overridden = mmd.make_fig_axes(
+        [],
         figsize_inch=(7.0, 9.0),
         margins_t_b_l_r_inch=(0.5, 0.75, 0.25, 1.0),
         grid_info={"circlegrids_lw": 1.1},
@@ -101,7 +102,7 @@ def _render(fig):
 
 @pytest.fixture(scope="module")
 def default_render():
-    return _render(mmd.make_fig_axes()[0])
+    return _render(mmd.make_fig_axes([])[0])
 
 
 TOP_LEVEL_NAMES = [
@@ -147,7 +148,7 @@ def _listed_names(message, marker):
 def test_unknown_keyword_raises_type_error():
     n_figs = len(plt.get_fignums())
     with pytest.raises(TypeError, match="'bogus_setting'") as excinfo:
-        mmd.make_fig_axes(bogus_setting=1)
+        mmd.make_fig_axes([], bogus_setting=1)
     assert _listed_names(str(excinfo.value), "valid names: ") == TOP_LEVEL_NAMES
     assert len(plt.get_fignums()) == n_figs  # raised before creating a figure
 
@@ -158,7 +159,7 @@ def test_unknown_keyword_raises_type_error():
 def test_unknown_subdict_key_raises_value_error(name, valid):
     n_figs = len(plt.get_fignums())
     with pytest.raises(ValueError, match=rf"{name}.*'bogus_key'") as excinfo:
-        mmd.make_fig_axes(**{name: {"bogus_key": 1}})
+        mmd.make_fig_axes([], **{name: {"bogus_key": 1}})
     assert _listed_names(str(excinfo.value), "valid keys: ") == list(valid)
     assert len(plt.get_fignums()) == n_figs
 
@@ -166,8 +167,8 @@ def test_unknown_subdict_key_raises_value_error(name, valid):
 @pytest.fixture(scope="module")
 def ring_and_cc098_overrides():
     return (
-        mmd.make_fig_axes(grid_info={"unitcircle_lw": 3.0})[1],
-        mmd.make_fig_axes(vdcc_info={"cc098_lw": 0.7})[1],
+        mmd.make_fig_axes([], grid_info={"unitcircle_lw": 3.0})[1],
+        mmd.make_fig_axes([], vdcc_info={"cc098_lw": 0.7})[1],
     )
 
 
@@ -189,6 +190,6 @@ AXES_NAMES = ("polar axes", "legend axes", "grayscale bar axes")
 def test_too_small_axes_raise_value_error(kwargs, too_small):
     n_figs = len(plt.get_fignums())
     with pytest.raises(ValueError, match=r"figsize_inch=.* margins_t_b_l_r_inch=") as excinfo:
-        mmd.make_fig_axes(**kwargs)
+        mmd.make_fig_axes([], **kwargs)
     assert [name for name in AXES_NAMES if name in str(excinfo.value)] == too_small
     assert len(plt.get_fignums()) == n_figs  # raised before creating a figure
