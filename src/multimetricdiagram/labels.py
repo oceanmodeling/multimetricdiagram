@@ -75,15 +75,18 @@ def adjust_markerstick_labels(
                 adjust_markerstick_labels(ax, results)
             Markersticks without labels still act as obstacles. Each label of a multi-label
             markerstick is placed independently, anchored to that markerstick's marker.
-        leader_color, leader_linewidth, leader_alpha: Leader line style.
+        leader_color: Leader line color.
+        leader_linewidth: Leader line width, points.
+        leader_alpha: Leader line opacity, from 0 (transparent) to 1 (opaque).
         leader_zorder: Default 0.1 below the lowest marker zorder, so leader lines sit just
             beneath markers, sticks and labels.
         margin: Gap kept around each label's box: this fraction of the polar axes' width, or
             of its height times the figure's width/height ratio, whichever is larger.
-        min_distance, max_distance: Inner and outer rings of the spots first tried around a
-            moved label's marker: the gap from the marker to the label's box, as fractions of
-            the axes' width (horizontally) and of its height times the figure's width/height
-            ratio (vertically).
+        min_distance: Inner ring of the spots first tried around a moved label's marker: the
+            gap from the marker to the label's box, as a fraction of the axes' width
+            (horizontally) and of its height times the figure's width/height ratio
+            (vertically).
+        max_distance: Outer ring of those spots, measured the same way.
 
     Returns:
         [(label, leader_line), ...]: one pair per moved label, in label order; leader_line is

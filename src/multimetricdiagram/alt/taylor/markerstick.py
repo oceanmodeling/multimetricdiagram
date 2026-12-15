@@ -46,9 +46,10 @@ def add_markerstick(
     Args:
         ax: Polar axes from taylor.make_fig_axes().
         metrics: Dict returned by taylor.calculate_metrics().
-        markerstick_style, label_info: As in the top-level add_markerstick() (same defaults),
-            with label 'position' 'outside' (default) away from the star, 'inside' toward it
-            and 'beside' opposite the stick; nonzero offsets are gaps from the marker's edge
+        markerstick_style: As in the top-level add_markerstick() (same defaults).
+        label_info: As in the top-level add_markerstick() (same defaults), with label
+            'position' 'outside' (default) away from the star, 'inside' toward it and
+            'beside' opposite the stick; nonzero offsets are gaps from the marker's edge
             (presets 0.1 x fontsize).
 
     Returns:
