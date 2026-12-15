@@ -2,7 +2,7 @@
 # the legend axes above the diagram; legend by Matplotlib's built-in ax.legend(), simpler and
 # more direct than add_labeledmarker_legend() because no marker labels are needed.
 
-"""Ex 1 of the README usage examples, with synthetic data (example_data.py)."""
+"""Ex 1 of the documentation usage examples, with synthetic data (example_data.py)."""
 
 from example_data import TempSurfaceMod, TempSurfaceObs
 

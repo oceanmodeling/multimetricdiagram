@@ -1,4 +1,4 @@
-"""Synthetic data for the README usage examples: one year of daily values at six stations.
+"""Synthetic data for the documentation usage examples: one year of daily values at six stations.
 """
 
 import numpy as np

@@ -54,5 +54,5 @@ line-length = 99
 
 [tool.ruff.format]
 quote-style = "preserve"
-# the usage examples mirror the README code blocks, formatted by hand: lint them, don't format
+# the usage examples follow docs/examples.md, formatted by hand: lint them, don't format
 exclude = ["usage_examples/*"]

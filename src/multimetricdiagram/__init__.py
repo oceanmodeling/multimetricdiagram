@@ -19,8 +19,9 @@ Main functions
     add_labeledmarker_legend()
         Add a marker legend, optionally with text labels on markers
 
-See README.md for the explanation of diagram elements, the purposes of all
-functions (including helper functions), usage examples, and notes about the code.
+See the documentation for the explanation of diagram elements, the purposes of all
+functions (including helper functions), usage examples, and notes about the code:
+https://oceanmodeling.github.io/multimetricdiagram/
 
 D. Codiga, with Claude agents, 11/2026
 """

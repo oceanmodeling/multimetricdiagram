@@ -10,7 +10,7 @@
     * **Perfect agreement**: corresponds to a zero-length stick with the marker positioned at the origin, indicated by the star.
 
 * **Total difference (`RMSD/SDQ`)**: indicated by the distance of the tip (stick-end, opposite the marker) from the origin.
-    * `RMSD` is the Root-Mean-Square Difference normalized by `SDQ`, the Standard Deviations in Quadrature (Model Standard Deviation `MSD` and Observation Standard Deviation `OSD`, in quadrature).
+    * `RMSD` is the Root-Mean-Square Difference, which is normalized by `SDQ`, the Standard Deviations in Quadrature (Model Standard Deviation `MSD` and Observation Standard Deviation `OSD`, in quadrature).
     * Standard deviations are defined in the standard ways for scalars (square root of summed squared anomalies relative to mean, normalized by the number of values `n`) and vectors (square root of summed squared vector anomalies relative to mean, normalized by `n`).
 
 * **Bias component (`MB/SDQ`)**: indicated by the length of the stick (distance between marker and stick-end), i.e., Mean Bias normalized by `SDQ`.

@@ -5,7 +5,7 @@
 # example6.png. In the latter, note the stations appear in different order, by distance of stick
 # end to star, compared to Ex 2; the ordering is by NSE here and by DIAS in Ex 2.
 
-"""Ex 6 of the README usage examples, with synthetic data (example_data.py)."""
+"""Ex 6 of the documentation usage examples, with synthetic data (example_data.py)."""
 
 from example_data import TempSurfaceMod, TempSurfaceObs, stnslist
 

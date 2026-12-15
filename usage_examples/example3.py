@@ -1,7 +1,7 @@
 # Ex 3: Same as Ex 2, but: near-bottom temperature; two labels per markerstick; custom
 # markerstick style; legend at lower left on polar axes.
 
-"""Ex 3 of the README usage examples, with synthetic data (example_data.py)."""
+"""Ex 3 of the documentation usage examples, with synthetic data (example_data.py)."""
 
 from example_data import TempBottomMod, TempBottomObs, depth, stnslist
 
