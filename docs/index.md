@@ -16,7 +16,7 @@ For each pair, a single **markerstick** on the plot conveys five metrics:
 
 ### Key properties
 
-- **DIAS ordering**: markerstick tip-ends are ordered by `RMSD/SDQ` and hence by their values of the **Diagnostic Index of Agreement with Symmetry (DIAS)**.
+- **DIAS ordering**: markerstick tip-ends are ordered by `RMSD/SDQ` and hence by their values of the **Diagnostic Index of Agreement with Symmetry (DIAS)**. See the [presentation slides](assets/Codiga_2026-12-01_NOAACstlMdlgSciSem.pdf).
 - **General applicability**: framed here in terms of model-observation pairs, but equally applicable to model-model comparisons or evaluations of paired observations collected by different measurement methods.
 - **Comparison with a Taylor diagram**: similar to a normalized Taylor diagram that includes bias sticks, with two main exceptions:
     1. The perfection star is co-located with the polar plot origin.
@@ -79,6 +79,8 @@ If you use this package, please cite:
 
 > Codiga, Daniel L., "Improved Evaluation and Communication of Model–Observation Comparisons: The Diagnostic Index of Agreement with Symmetry, and the Multimetric Diagram as an Alternative to the Taylor Diagram", submitted manuscript, 2026.
 
-The same citation is in [`CITATION.cff`](https://github.com/oceanmodeling/multimetricdiagram/blob/main/CITATION.cff), from which GitHub's "Cite this repository" button gives it in APA and BibTeX formats.
+Presentation slides: Codiga, Daniel L., "Improved Model-Observation Comparisons: the Diagnostic Index of Agreement with Symmetry, and the Multimetric Diagram as an Alternative to the Taylor Diagram", NOAA Coastal Ocean Modeling Science Seminar, December 1, 2026. [Slides (PDF, 5 MB)](assets/Codiga_2026-12-01_NOAACstlMdlgSciSem.pdf)
+
+The manuscript citation is in [`CITATION.cff`](https://github.com/oceanmodeling/multimetricdiagram/blob/main/CITATION.cff), from which GitHub's "Cite this repository" button gives it in APA and BibTeX formats.
 
 *D. Codiga, with Claude agents, 11/2026*

@@ -32,6 +32,7 @@ Thumbs.db
 !docs/assets/*.png
 !usage_examples/*.png
 *.pdf
+!docs/assets/*.pdf
 
 # Documentation build artifacts
 site/
