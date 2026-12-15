@@ -26,7 +26,7 @@ def text_polar(
     ha: str = 'center',
     va: str = 'center',
     zorder: float = 2,
-    **kwargs,
+    **kwargs: Any,
 ) -> PathPatch:
     """
     Draw rotated text on polar axes with precise alignment and offsets.

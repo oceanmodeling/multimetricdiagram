@@ -19,7 +19,7 @@ def make_fig_axes(
     *,
     rings: int | None = None,
     return_artists: bool = False,
-    **overrides,
+    **overrides: Any,
 ) -> tuple[Any, ...]:
     """
     Create the multimetric diagram figure and its polar and legend axes.

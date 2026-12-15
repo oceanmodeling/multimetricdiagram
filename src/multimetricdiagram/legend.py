@@ -329,8 +329,10 @@ def add_labeledmarker_legend(
               defaults to the marker's; 'color' to the marker's edge color, or, if that is
               'none' or fully transparent as drawn (after the marker alpha), its face color if
               visible, else 'k'. 'rotation' is ignored.
-        loc, bbox_to_anchor, **legend_kwargs: Passed to ax.legend() ('numpoints' defaults to
-            1). 'handlelength', 'labelspacing' and 'borderpad' are minimums.
+        loc: Passed to ax.legend().
+        bbox_to_anchor: Passed to ax.legend().
+        **legend_kwargs: Passed to ax.legend() ('numpoints' defaults to 1). 'handlelength',
+            'labelspacing' and 'borderpad' are minimums.
 
     Returns:
         (legend_artist, marker_handles, labels_artists): the Legend from ax.legend(); its row
