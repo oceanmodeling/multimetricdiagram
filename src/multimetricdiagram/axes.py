@@ -14,7 +14,7 @@ from .labels import _OBSTACLE_GID
 from .markerstick import _marker_centroid
 
 
-def make_fig_axes(*, return_artists: bool = False, **overrides) -> tuple[Any, ...]:
+def make_fig_axes(*, return_artists: bool = False, **overrides: Any) -> tuple[Any, ...]:
     """
     Create the multimetric diagram figure and its polar and legend axes.
 

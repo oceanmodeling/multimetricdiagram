@@ -22,7 +22,7 @@ _TITLES_GAP = 2.0  # fontsize fractions, between the two titles under a 2-quadra
 _CC_TITLE = "CC (marker)"  # beyond the outer arc
 
 
-def make_fig_axes(*, return_artists: bool = False, **overrides) -> tuple[Any, ...]:
+def make_fig_axes(*, return_artists: bool = False, **overrides: Any) -> tuple[Any, ...]:
     """
     Create the Taylor diagram figure and its polar and legend axes.
 
