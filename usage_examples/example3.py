@@ -1,5 +1,5 @@
 # Ex 3: Same as Ex 2, but: near-bottom temperature; two labels per markerstick; custom
-# markerstick style; legend at lower left on polar axes. The CC < 0 ring is kept because one CC is
+# markerstick style; legend at lower left on polar axes. The outer ring is kept because one CC is
 # negative (station D04).
 
 """Ex 3 of the documentation usage examples, with synthetic data (example_data.py)."""

@@ -23,10 +23,10 @@ from ._defaults import (
 )
 from ._text import text_polar
 
-# |1 - r²| (= VS*CC) below this counts as r = 1: the marker is on the CC = 0 ring
+# |1 - r²| (= VS*CC) below this counts as r = 1: the marker is on the unit circle (CC = 0)
 _RING_TOL = 1e-12
-# set by make_fig_axes() on ax_polar: its number of rings, 1 (CC >= 0 only) or 2
-_RINGS_ATTR = '_mmd_rings'
+# set by make_fig_axes() on ax_polar: whether it drew the outer ring (CC < 0), True or False
+_OUTER_RING_ATTR = '_mmd_outer_ring'
 
 
 class MarkerStick(NamedTuple):
@@ -52,7 +52,7 @@ def add_markerstick(
     Args:
         ax: Polar axes (e.g. from make_fig_axes()).
         metrics: Dict returned by calculate_metrics(); CC must be >= 0 if make_fig_axes() drew
-            the diagram with one ring (see its metrics and rings arguments).
+            the diagram without the outer ring (see its metrics and outer_ring arguments).
         markerstick_style: Optional dict styling marker, stick and label color; keys are routed
             by _resolve_markerstick_style(). Defaults: color 'r'; open (unfilled) 'o' marker,
             size 14; stick linewidth 1.5; alpha 0.6 (marker and stick); zorder 2. A flat
@@ -82,17 +82,14 @@ def add_markerstick(
         earlier 3-tuple: marker, stick, labels = add_markerstick(...).
 
     Raises:
-        ValueError: metrics lacks a required key, its 'ddof' is not 0 or 1, or its values
-            violate the metric identities (named in the message); or the marker angle is not
-            finite (CC's sign inconsistent with URMSD/SDQ); or CC < 0 on a one-ring diagram
-            (pass all the metrics to make_fig_axes(), or use its rings=2; nothing is drawn); or
-            a label dict has no 'text' key; or a label's 'position' is not 'outside', 'inside'
-            or 'beside'.
-        TypeError: label_info is not None, a dict or a list, or a list item is not a dict.
+        ValueError: metrics is incomplete or inconsistent; CC < 0 on a diagram without the outer
+            ring (pass all the metrics to make_fig_axes(), or use its outer_ring=True); or a
+            label dict is invalid.
+        TypeError: label_info, or an item in it, has the wrong type.
 
     Notes:
-        Sticks are not clipped at the diagram's outer boundary. With one ring, a long stick can
-        reach past the page edge; saving with bbox_inches='tight' keeps all of it.
+        Sticks are not clipped at the diagram's outer boundary. Without the outer ring, a long
+        stick can reach past the page edge; saving with bbox_inches='tight' keeps all of it.
 
     Examples:
         Default style (red open circle and stick), no labels:
@@ -139,7 +136,7 @@ def add_markerstick(
         )
     label_dicts = _label_dicts(label_info)
 
-    # marker position: r = URMSD/SDQ; theta from CC, or from VS on the CC = 0 ring (r ~ 1)
+    # marker position: r = URMSD/SDQ; theta from CC, or from VS on the unit circle (r ~ 1)
     r = metrics["URMSDonSDQ"]
     if np.isclose(r, 0.0):
         theta_deg = 90.0
@@ -156,10 +153,11 @@ def add_markerstick(
             f"marker angle is not finite: CC={metrics['CC']!r} is inconsistent with "
             f"URMSD/SDQ={r!r} (CC must be > 0 where URMSD/SDQ < 1, and < 0 where > 1)"
         )
-    if getattr(ax, _RINGS_ATTR, None) == 1 and r * r - 1 >= _RING_TOL:
+    if getattr(ax, _OUTER_RING_ATTR, None) is False and r * r - 1 >= _RING_TOL:
         raise ValueError(
-            f"CC={metrics['CC']!r} < 0 is outside a one-ring diagram; pass the metrics for all "
-            "markersticks to make_fig_axes(), or use make_fig_axes(..., rings=2)"
+            f"CC={metrics['CC']!r} < 0 is outside a diagram without the outer ring; pass the "
+            "metrics for all markersticks to make_fig_axes(), or use "
+            "make_fig_axes(..., outer_ring=True)"
         )
     if metrics["MSD"] < metrics["OSD"]:  # mirror into the left half
         theta_deg = 225 - (theta_deg + 45)

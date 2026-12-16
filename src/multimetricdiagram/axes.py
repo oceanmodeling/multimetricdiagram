@@ -11,56 +11,63 @@ from matplotlib.transforms import Affine2D
 
 from ._text import text_polar
 from .labels import _OBSTACLE_GID
-from .markerstick import _RING_TOL, _RINGS_ATTR, _marker_centroid
+from .markerstick import _OUTER_RING_ATTR, _RING_TOL, _marker_centroid
 
 
 def make_fig_axes(
     metrics: list[dict[str, Any]] | tuple[dict[str, Any], ...],
     *,
-    rings: int | None = None,
+    outer_ring: bool | None = None,
     return_artists: bool = False,
     **overrides: Any,
 ) -> tuple[Any, ...]:
     """
     Create the multimetric diagram figure and its polar and legend axes.
 
-    The diagram has an inner circle (URMSD/SDQ <= 1, CC >= 0) and, if needed, a ring around it
-    (1 < URMSD/SDQ <= sqrt(2), CC < 0). If no metrics dict has CC < 0, the ring is omitted and
-    the inner circle is drawn larger, to fill the same page width.
+    The diagram has an inner sector (URMSD/SDQ <= 1, CC >= 0) and, if needed, an outer ring
+    around it (1 < URMSD/SDQ <= sqrt(2), CC < 0). Without the outer ring, the inner sector is
+    drawn larger, to fill the same page width.
 
     The polar axes is annotated, with markerstick keys at upper left and upper right; below it
     is an MSD/OSD grayscale bar key (mirrored gray shading); above it is an empty legend axes
     for add_labeledmarker_legend() or matplotlib's ax.legend() / fig.legend().
 
     Args:
-        metrics: List or tuple of calculate_metrics() dicts, to choose rings from. Pass the
-            metrics for every markerstick you plan to add. If more may come later, keep the ring
-            with rings=2. An empty list is allowed, for a blank diagram.
-        rings: None (default: 2 if metrics is empty or any dict in it has CC < 0, else 1), or 1
-            (inner circle only, CC >= 0) or 2 (inner circle and CC < 0 ring) to choose. A CC
-            that is negative only by rounding (>= -1e-12) counts as 0. With 1 ring,
-            add_markerstick() raises for CC < 0; make_fig_axes() does not.
+        metrics: List or tuple of calculate_metrics() dicts, for the automatic outer_ring
+            choice. Pass the metrics for every markerstick you plan to add. If more may come
+            later, use outer_ring=True. An empty list is allowed, for a blank diagram.
+        outer_ring: Whether to draw the outer ring (CC < 0) around the inner sector:
+
+            - None (default, automatic): draw it if metrics is empty or any dict in it has
+              CC < 0.
+            - True: always draw it.
+            - False: never draw it; only the inner sector (CC >= 0) is drawn.
+
+            A CC that is negative only by rounding (>= -1e-12) counts as 0. Without the outer
+            ring, add_markerstick() raises for CC < 0; make_fig_axes() does not.
         return_artists: False (default): return (fig, ax_polar, ax_legend). True: also return
             a dict of the background artists, grouped, to restyle or remove them (e.g.
             thinner lines for a smaller figure). Keys, in drawing order, each an artist or a
             list of artists:
+
             - 'circular_gridlines': the circles at the r ticks (Line2Ds).
             - 'dashed_radials': the dashed radials at 22.5 and 157.5 deg (Line2Ds).
             - 'vertical_line': the MSD = OSD line at 90 deg and its continuation below the
               origin (Line2Ds).
-            - 'unit_circle': the white r = 1 circle (Line2D); with 1 ring, an empty list (the
-              outer boundary, ax_polar.spines['polar'], is at r = 1).
+            - 'unit_circle': the white r = 1 circle (Line2D); without the outer ring, an empty
+              list (the outer boundary, ax_polar.spines['polar'], is at r = 1).
             - 'star': the origin star (Line2D).
             - 'sector_text': 'MSD < OSD', 'MSD > OSD' and the RMSD/SDQ, URMSD/SDQ label
               (Texts).
             - 'cc_caption': the CC caption's lines (text_polar() patches).
             - 'shading': the MSD/OSD gray shading (QuadMesh).
             - 'cc_contours': the +0.1 to +0.9, -0.1 to -0.9 and +0.98 CC contours
-              (ContourSets); with 1 ring, only the +0.1 to +0.9 and +0.98 ones.
+              (ContourSets); without the outer ring, only the +0.1 to +0.9 and +0.98 ones.
             - 'markerstick_keys': both keys' markers, sticks and text, right key first.
             - 'grayscale_bar_ax': the grayscale bar key's Axes.
             - 'grayscale_bar': its gray bins (Rectangles), MSD/OSD title (Text) and center line
               (Line2D).
+
             Not included: the axes' own spines and patches, and matplotlib's tick labels (the
             r tick labels, and the grayscale bar's MSD/OSD values).
         **overrides: Optional settings replacing the defaults in the function body (config):
@@ -68,7 +75,8 @@ def make_fig_axes(
             dicts grid_info and vdcc_info, whose keys are merged into grid_info_defaults and
             vdcc_info_defaults. E.g. grid_info 'unitcircle_lw' sets the white r = 1 circle;
             vdcc_info 'cc_lw' the CC contours and 'cc098_lw' (default 1.5) the dotted CC = 0.98
-            contour. With 1 ring, the 'unitcircle_*' and 'cc_neg*' keys have no effect.
+            contour. Without the outer ring, the 'unitcircle_*' and 'cc_neg*' keys have no
+            effect.
 
     Returns:
         (fig, ax_polar, ax_legend): the Figure, the diagram's polar axes, and the legend axes;
@@ -76,11 +84,11 @@ def make_fig_axes(
 
     Raises:
         TypeError: metrics is missing, or an unknown keyword (the message lists the valid names).
-        ValueError: metrics is not a list or tuple of dicts with 'CC'; rings is not None, 1 or
-            2; an unknown grid_info or vdcc_info key (the message lists the valid keys); or the
-            polar, legend or grayscale bar axes would get a width or height <= 0 from figsize_inch,
-            margins_t_b_l_r_inch and the vdcc_info sizes and pads (the message names each such
-            axes and its size in inches).
+        ValueError: metrics is not a list or tuple of dicts with 'CC'; outer_ring is not None,
+            True or False; an unknown grid_info or vdcc_info key (the message lists the valid
+            keys); or the polar, legend or grayscale bar axes would get a width or height <= 0
+            from figsize_inch, margins_t_b_l_r_inch and the vdcc_info sizes and pads (the message
+            names each such axes and its size in inches).
 
     Notes:
         The gray shading and grayscale bar show MSD/OSD. The shading is computed as
@@ -96,10 +104,10 @@ def make_fig_axes(
         caption; 3 sector labels. The circular gridlines are drawn at the r ticks present when
         the figure is made and do not follow later changes to the r limits or ticks.
 
-        With 1 ring, r = 1 is the outer boundary and the CC = 0 contour: a black line at the
-        white unit circle's level (1.6), with no r tick label. Sticks are not clipped there:
-        a long one can reach past the page edge; saving with bbox_inches='tight' keeps all of
-        it.
+        Without the outer ring, r = 1 is the outer boundary and the CC = 0 contour: a black line
+        at the white unit circle's level (1.6), with no r tick label. Sticks are not clipped
+        there: a long one can reach past the page edge; saving with bbox_inches='tight' keeps all
+        of it.
     """
 
     config = {
@@ -142,7 +150,7 @@ def make_fig_axes(
             f"make_fig_axes() got unexpected keyword argument(s) "
             f"{', '.join(map(repr, unknown))}; valid names: {', '.join(config)}"
         )
-    rings = _rings(rings, metrics)
+    outer_ring = _outer_ring(outer_ring, metrics)
     config.update(overrides)
     for name, defaults in (("grid_info", grid_info_defaults), ("vdcc_info", vdcc_info_defaults)):
         unknown = [k for k in config[name] if k not in defaults]
@@ -195,8 +203,8 @@ def make_fig_axes(
     ax_polar = fig.add_axes(pos, projection='polar', zorder=0, clip_on=False)
     ax_polar.set_thetamin(-45.0)  # type: ignore
     ax_polar.set_thetamax(225.0)  # type: ignore
-    setattr(ax_polar, _RINGS_ATTR, rings)
-    r_max = _R_MAX[rings]
+    setattr(ax_polar, _OUTER_RING_ATTR, outer_ring)
+    r_max = _R_MAX[outer_ring]
 
     pos = (
         margins_t_b_l_r_inch[2] / figsize_inch[0],
@@ -235,9 +243,10 @@ def make_fig_axes(
     return fig, ax_polar, ax_legend
 
 
-def _rings(rings, metrics):
-    """rings as given (1 or 2), or for None, 2 if metrics is empty or any dict has CC < 0 (by
-    more than rounding), else 1; after checking both (see make_fig_axes() Raises)."""
+def _outer_ring(outer_ring, metrics):
+    """Whether to draw the outer ring: outer_ring as given (True or False), or for None, True if
+    metrics is empty or any dict has CC < 0 (by more than rounding), else False; after checking
+    both (see make_fig_axes() Raises)."""
     if not isinstance(metrics, (list, tuple)) or any(
         not isinstance(m, dict) or 'CC' not in m for m in metrics
     ):
@@ -245,12 +254,14 @@ def _rings(rings, metrics):
             "metrics must be a list or tuple of calculate_metrics() dicts (with 'CC'); "
             "use [] for a blank diagram"
         )
-    if rings is None:
-        return 2 if not metrics or any(m['CC'] < -_RING_TOL for m in metrics) else 1
-    # bool is an int, and 1.0 == 1, so check the type as well as the value
-    if isinstance(rings, bool) or not isinstance(rings, (int, np.integer)) or rings not in _R_MAX:
-        raise ValueError(f"rings must be None (automatic), 1 or 2, got {rings!r}")
-    return int(rings)
+    if outer_ring is None:
+        return not metrics or any(m['CC'] < -_RING_TOL for m in metrics)
+    # check the type, not the value: 1 == True and 0 == False
+    if not isinstance(outer_ring, (bool, np.bool_)):
+        raise ValueError(  # noqa: TRY004 (ValueError is documented and tested)
+            f"outer_ring must be None (automatic), True or False, got {outer_ring!r}"
+        )
+    return bool(outer_ring)
 
 
 def _check_axes_sizes(
@@ -274,18 +285,20 @@ def _check_axes_sizes(
         )
 
 
-_R_MAX = {1: 1.0, 2: np.sqrt(2)}  # outer radius of the diagram, by number of rings
+_R_MAX = {False: 1.0, True: np.sqrt(2)}  # outer radius of the diagram, by outer_ring
 
 
-def _page_scale(r_max):
-    """Factor for radii and lengths set for 2 rings, to keep their place on the page."""
-    return r_max / _R_MAX[2]
+def _radius_scale(r_max):
+    """Factor for radii and lengths set for a diagram with the outer ring, to keep their place on
+    the page without it. It only adjusts radii for whether the outer ring is drawn; it is not a
+    page or font size scale."""
+    return r_max / _R_MAX[True]
 
 
 def _vd(theta_deg, r):
     """|VD| = 1 - VS at diagram position (theta in degrees, r = URMSD/SDQ)."""
-    # singular on r = 1 (CC = 0 there, so VS is not encoded); the white unit circle, or with one
-    # ring the outer boundary, covers it
+    # singular on r = 1 (CC = 0 there, so VS is not encoded); the white unit circle, or
+    # without the outer ring the outer boundary, covers it
     alpha = np.abs((theta_deg - 90.0) / 135.0)
     base = np.abs(1 - r**2)
     return 1 - base**alpha
@@ -316,8 +329,8 @@ def _fmt_tick_k(k):
 def _draw_polar_grid_and_reference_lines(ax_polar, r_max, fontsize, grid_info, n_unit_circle_pts):
     """Axes limits, r tick labels, circular gridlines, reference lines, unit circle and origin
     star; returns the drawn lines, grouped (see make_fig_axes() return_artists)."""
-    one_ring = r_max == _R_MAX[1]
-    scale = _page_scale(r_max)
+    outer_ring = r_max == _R_MAX[True]
+    scale = _radius_scale(r_max)
     ax_polar.set_clip_on(False)
     ax_polar.set_ylim(0, r_max)
     ax_polar.set_xticklabels([])
@@ -385,10 +398,11 @@ def _draw_polar_grid_and_reference_lines(ax_polar, r_max, fontsize, grid_info, n
         clip_on=False,
     )
 
-    # r = 1, the CC = 0 contour: a white circle ("solid thick 0.0" in the caption), or with one
-    # ring the black outer boundary, lowered from zorder 2.5 so markersticks draw on top of it
+    # r = 1, the CC = 0 contour: a white circle ("solid thick 0.0" in the caption), or
+    # without the outer ring the black outer boundary, lowered from zorder 2.5 so markersticks
+    # draw on top of it
     unit_circle: Any = []
-    if one_ring:
+    if not outer_ring:
         ax_polar.spines['polar'].set_zorder(1.6)
     else:
         (unit_circle,) = ax_polar.plot(
@@ -424,7 +438,7 @@ def _draw_polar_grid_and_reference_lines(ax_polar, r_max, fontsize, grid_info, n
 def _draw_sector_text_and_cc_caption(ax_polar, r_max, fontsize):
     """MSD < OSD / MSD > OSD and RMSD/SDQ labels in the open sector; the CC-contour caption.
     Returns them, grouped (see make_fig_axes() return_artists)."""
-    scale = _page_scale(r_max)
+    scale = _radius_scale(r_max)
     delta = 5
     msdosd_label_r = 0.3575 * scale
     sector_text = [
@@ -469,7 +483,7 @@ def _draw_sector_text_and_cc_caption(ax_polar, r_max, fontsize):
         "dotted +0.98",
         "solid +0.9 to +0.1 by -0.1",
     ]
-    if r_max == _R_MAX[1]:
+    if r_max == _R_MAX[False]:
         cc_caption_texts.append("outer boundary 0.0")
     else:
         cc_caption_texts += ["solid thick 0.0", "dashed -0.1 to -0.9 by -0.1"]
@@ -567,7 +581,7 @@ def _draw_vd_shading_and_cc_contours(ax_polar, r_max, vdcc_info):
 def _draw_markerstick_keys(ax_polar, r_max, fontsize):
     """The two markerstick keys (MB/SDQ > 0 at upper right, < 0 at upper left); returns their
     artists (markers, stick and text of the right key, then the left)."""
-    scale = _page_scale(r_max)
+    scale = _radius_scale(r_max)
     r = 1.51 * scale
     th_mrkrs = [60, 120]
     lngs = [0.58 * scale, -0.58 * scale]

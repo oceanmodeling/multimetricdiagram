@@ -5,11 +5,11 @@
 
 The examples use these lists, one entry per station: `stnslist` (station names), `depth` (bottom depths), `TempSurfaceMod`/`TempSurfaceObs` and `TempBottomMod`/`TempBottomObs` (temperature time series, arrays of shape `(n,)`), and `CurrentSurfaceMod`/`CurrentSurfaceObs` (velocity time series, arrays of shape `(n, 2)`). Runnable versions are in the `usage_examples` folder: `example1.py` to `example6.py`, with synthetic data from `example_data.py`. Run them from that folder, e.g. `python example1.py`; each saves its plot there (`example1.png`, ...).
 
-In every example the metrics are computed first, then passed to `make_fig_axes()`. In Ex 1 to 5 it uses them to omit the CC < 0 ring of the diagram when no CC is negative, which leaves more room for the markersticks.
+In every example the metrics are computed first, then passed to `make_fig_axes()`. In Ex 1 to 5 it uses them to omit the diagram's outer ring (CC < 0) when no CC is negative, which leaves more room for the markersticks.
 
 ## Ex 1: Single Group, Default Style
 
-One group of model-observation pairs; default marker style, no marker labels; legend in the legend axes above the diagram; legend by Matplotlib's built-in `ax.legend()`, simpler and more direct than `add_labeledmarker_legend()` because no marker labels are needed. No CC is negative, so the CC < 0 ring is omitted.
+One group of model-observation pairs; default marker style, no marker labels; legend in the legend axes above the diagram; legend by Matplotlib's built-in `ax.legend()`, simpler and more direct than `add_labeledmarker_legend()` because no marker labels are needed. No CC is negative, so the outer ring is omitted.
 
 ```python
 import multimetricdiagram as mmd
@@ -44,7 +44,7 @@ fig.savefig('example2.png', dpi=300)
 
 ## Ex 3: Two Labels per Markerstick, Custom Style, Legend on Polar Axes
 
-Same as Ex 2, but: near-bottom temperature; two labels per markerstick; custom markerstick style; legend at lower left on polar axes. The CC < 0 ring is kept because one CC is negative (station D04).
+Same as Ex 2, but: near-bottom temperature; two labels per markerstick; custom markerstick style; legend at lower left on polar axes. The outer ring is kept because one CC is negative (station D04).
 
 ```python
 import multimetricdiagram as mmd
@@ -110,7 +110,7 @@ fig.savefig('example4.png', dpi=300)
 
 ## Ex 5: Vector Inputs & Crowded Markersticks
 
-Vector inputs (near-surface current); six model-observation pairs whose markersticks crowd together, labels repositioned by `adjust_markerstick_labels()` to avoid overlap (with leader lines back to their markers). No CC is negative, so the CC < 0 ring is omitted.
+Vector inputs (near-surface current); six model-observation pairs whose markersticks crowd together, labels repositioned by `adjust_markerstick_labels()` to avoid overlap (with leader lines back to their markers). No CC is negative, so the outer ring is omitted.
 
 ```python
 import multimetricdiagram as mmd

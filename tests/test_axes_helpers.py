@@ -74,7 +74,7 @@ def test_vd_mapping_matches_marker_vd(name):
 
 
 def _ring_theta_deg(m):
-    """Marker angle on the CC = 0 ring: -45 + 135*VS, mirrored if MSD < OSD."""
+    """Marker angle on the unit circle (CC = 0): -45 + 135*VS, mirrored if MSD < OSD."""
     theta = -45 + 135 * m["VS"]
     return theta if m["MSD"] >= m["OSD"] else 225 - (theta + 45)
 

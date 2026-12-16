@@ -35,7 +35,7 @@
 * **Phase contribution (`CC`)**: indicated by the position of the marker relative to the white contours (range `1` to `-1`).
     * **Scalars**: Pearson correlation coefficient `CC`.
     * **Vectors**: vector correlation coefficient based on the dot product of the vector anomalies.
-    * **Contour layout**: `CC` is `1` at the origin and along the radial boundaries at `theta = -45` and `-135 deg` inside the unit circle, and `-1` along those boundaries outside it (where `theta` is defined positive counter-clockwise from the rightward direction); `CC` is positive (dotted and solid white contours) inside the unit circle, zero at the unit circle, and negative (dashed white contours) outside the unit circle. With one ring (see [Customizing `make_fig_axes()`](guide.md#customizing-make_fig_axes)), the outer boundary is the unit circle (`CC = 0`) and there are no negative contours.
+    * **Contour layout**: `CC` is `1` at the origin and along the radial boundaries at `theta = -45` and `-135 deg` inside the unit circle, and `-1` along those boundaries outside it (where `theta` is defined positive counter-clockwise from the rightward direction); `CC` is positive (dotted and solid white contours) inside the unit circle, zero at the unit circle, and negative (dashed white contours) outside the unit circle. Without the outer ring (see [Customizing `make_fig_axes()`](guide.md#customizing-make_fig_axes)), the outer boundary is the unit circle (`CC = 0`) and there are no negative contours.
 
 * **Pattern decomposition**:
     * The location of the marker relative to the gray shading and white `CC` contours embodies the definitional relationship `(URMSD/SDQ)^2 = 1 - VS*CC`.

@@ -1,6 +1,6 @@
 # Ex 5: Vector inputs (near-surface current); six model-observation pairs whose markersticks
 # crowd together, labels repositioned by adjust_markerstick_labels() to avoid overlap. No CC is
-# negative, so the CC < 0 ring is omitted.
+# negative, so the outer ring is omitted.
 
 """Ex 5 of the documentation usage examples, with synthetic data (example_data.py)."""
 

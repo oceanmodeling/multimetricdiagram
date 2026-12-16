@@ -1,4 +1,4 @@
-"""make_fig_axes(metrics, rings=...): one ring (CC >= 0 only) or two."""
+"""make_fig_axes(metrics, outer_ring=...): the diagram with or without its outer ring (CC < 0)."""
 
 import io
 
@@ -21,12 +21,12 @@ ROUNDING = mmd.calculate_metrics(
 # marker inside r = 1, stick end outside it
 LONG_STICK = mmd.calculate_metrics(1.1 * np.sin(T - 1.2) + 1.2, OBS)
 
-# rings argument -> metrics that give one ring and two rings
+# name -> metrics and outer_ring argument, giving a diagram without or with the outer ring
 SETTINGS = {
-    "auto-1": ([POS], None),
-    "auto-2": ([POS, NEG], None),
-    "rings=1": ([POS], 1),
-    "rings=2": ([POS], 2),
+    "auto-without": ([POS], None),
+    "auto-with": ([POS, NEG], None),
+    "outer_ring=False": ([POS], False),
+    "outer_ring=True": ([POS], True),
 }
 
 
@@ -35,8 +35,10 @@ def _r_max(ax):
 
 
 def _drawn_figure(setting, **kwargs):
-    metrics, rings = SETTINGS[setting]
-    fig, ax, _l, artists = mmd.make_fig_axes(metrics, rings=rings, return_artists=True, **kwargs)
+    metrics, outer_ring = SETTINGS[setting]
+    fig, ax, _l, artists = mmd.make_fig_axes(
+        metrics, outer_ring=outer_ring, return_artists=True, **kwargs
+    )
     fig.canvas.draw()
     return fig, ax, artists
 
@@ -54,7 +56,7 @@ def _tick_labels(ax):
     return [t for t in ax.yaxis.get_ticklabels() if t.get_text()]
 
 
-# --- the metrics and rings arguments -------------------------------------------------------
+# --- the metrics and outer_ring arguments --------------------------------------------------
 
 
 def test_test_metrics_are_as_described():
@@ -82,7 +84,7 @@ def test_invalid_metrics_raise_value_error(metrics):
 
 
 @pytest.mark.parametrize(
-    "metrics, rings, r_max",
+    "metrics, outer_ring, r_max",
     [
         ([], None, np.sqrt(2)),
         ((), None, np.sqrt(2)),
@@ -92,23 +94,30 @@ def test_invalid_metrics_raise_value_error(metrics):
         ([{**ZERO, "CC": -1.6e-17}], None, 1),
         ([POS, {**ZERO, "CC": -1e-9}], None, np.sqrt(2)),
         ([POS, NEG], None, np.sqrt(2)),
-        ([], 1, 1),
-        ([POS], 2, np.sqrt(2)),
-        ([POS], np.int64(2), np.sqrt(2)),
-        ([POS, NEG], 1, 1),  # does not raise here: add_markerstick() does
-        ([POS, NEG], 2, np.sqrt(2)),
+        ([], False, 1),
+        ([POS], True, np.sqrt(2)),
+        ([POS], np.True_, np.sqrt(2)),
+        ([], np.False_, 1),
+        ([POS, NEG], False, 1),  # does not raise here: add_markerstick() does
+        ([POS, NEG], True, np.sqrt(2)),
     ],
 )
-def test_number_of_rings(metrics, rings, r_max):
-    assert _r_max(mmd.make_fig_axes(metrics, rings=rings)[1]) == pytest.approx(r_max)
-    assert _r_max(mmd.make_fig_axes(metrics=metrics, rings=rings)[1]) == pytest.approx(r_max)
+def test_outer_ring_choice(metrics, outer_ring, r_max):
+    assert _r_max(mmd.make_fig_axes(metrics, outer_ring=outer_ring)[1]) == pytest.approx(r_max)
+    ax = mmd.make_fig_axes(metrics=metrics, outer_ring=outer_ring)[1]
+    assert _r_max(ax) == pytest.approx(r_max)
 
 
-@pytest.mark.parametrize("rings", [0, 3, -1, True, False, np.True_, 1.0, 1.5, "1", [1]])
-def test_invalid_rings_raise_value_error(rings):
+@pytest.mark.parametrize(
+    "outer_ring", [0, 1, 2, 3, -1, np.int64(1), 1.0, 1.5, "True", "1", [1], [True]], ids=repr
+)
+def test_invalid_outer_ring_raises_value_error(outer_ring):
     n_figs = len(plt.get_fignums())
-    with pytest.raises(ValueError, match="rings must be None"):
-        mmd.make_fig_axes([POS], rings=rings)
+    with pytest.raises(ValueError, match="outer_ring must be None") as excinfo:
+        mmd.make_fig_axes([POS], outer_ring=outer_ring)
+    assert str(excinfo.value) == (
+        f"outer_ring must be None (automatic), True or False, got {outer_ring!r}"
+    )
     assert len(plt.get_fignums()) == n_figs
 
 
@@ -119,31 +128,31 @@ def _n_artists(ax):
     return len(ax.get_children())
 
 
-@pytest.mark.parametrize("metrics, rings", [([POS], None), ([POS, NEG], 1)])
-def test_negative_cc_on_one_ring_raises_and_draws_nothing(metrics, rings):
-    ax = mmd.make_fig_axes(metrics, rings=rings)[1]
+@pytest.mark.parametrize("metrics, outer_ring", [([POS], None), ([POS, NEG], False)])
+def test_negative_cc_without_outer_ring_raises_and_draws_nothing(metrics, outer_ring):
+    ax = mmd.make_fig_axes(metrics, outer_ring=outer_ring)[1]
     before = _n_artists(ax)
-    with pytest.raises(ValueError, match="outside a one-ring diagram") as excinfo:
+    with pytest.raises(ValueError, match="outside a diagram without the outer ring") as excinfo:
         mmd.add_markerstick(ax, NEG, label_info={"text": "A"})
     message = str(excinfo.value)
     assert repr(NEG["CC"]) in message  # the value and both fixes
-    assert "make_fig_axes()" in message and "rings=2" in message
+    assert "make_fig_axes()" in message and "outer_ring=True" in message
     assert _n_artists(ax) == before
 
 
-def test_negative_cc_is_drawn_on_two_rings_and_on_plain_polar_axes():
+def test_negative_cc_is_drawn_with_outer_ring_and_on_plain_polar_axes():
     plain = plt.figure().add_subplot(projection="polar")
-    for ax in (mmd.make_fig_axes([POS], rings=2)[1], plain):
+    for ax in (mmd.make_fig_axes([POS], outer_ring=True)[1], plain):
         assert mmd.add_markerstick(ax, NEG).marker.get_offsets()[0][1] > 1
 
 
-def test_zero_cc_is_allowed_on_one_ring():
+def test_zero_cc_is_allowed_without_outer_ring():
     marker = mmd.add_markerstick(mmd.make_fig_axes([ZERO])[1], ZERO).marker
     assert marker.get_offsets()[0][1] == pytest.approx(1)
 
 
 @pytest.mark.parametrize("metrics", [{**ZERO, "CC": -1.6e-17}, ROUNDING], ids=["set", "computed"])
-def test_rounding_level_negative_cc_is_drawn_on_one_ring(metrics):
+def test_rounding_level_negative_cc_is_drawn_without_outer_ring(metrics):
     ax = mmd.make_fig_axes([metrics])[1]
     assert _r_max(ax) == 1
     theta, r = mmd.add_markerstick(ax, metrics).marker.get_offsets()[0]
@@ -178,16 +187,16 @@ def test_stick_past_the_outer_boundary_is_drawn_unclipped():
 # --- the drawing ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("setting, n_sets", [("rings=1", 2), ("rings=2", 3)])
-def test_negative_contours_only_with_two_rings(setting, n_sets):
+@pytest.mark.parametrize("setting, n_sets", [("outer_ring=False", 2), ("outer_ring=True", 3)])
+def test_negative_contours_only_with_outer_ring(setting, n_sets):
     _fig, _ax, artists = _drawn_figure(setting)
     levels = [level for cs in artists["cc_contours"] for level in cs.levels]
     assert len(artists["cc_contours"]) == n_sets
     assert any(level < 0 for level in levels) is (n_sets == 3)
 
 
-def test_one_ring_boundary_is_the_black_spine_below_the_markersticks():
-    _fig, ax, artists = _drawn_figure("rings=1")
+def test_boundary_without_outer_ring_is_the_black_spine_below_the_markersticks():
+    _fig, ax, artists = _drawn_figure("outer_ring=False")
     assert artists["unit_circle"] == []
     spine = ax.spines["polar"]
     assert spine.get_visible() and spine.get_edgecolor()[:3] == (0, 0, 0)
@@ -207,8 +216,8 @@ CAPTION_START = [
 @pytest.mark.parametrize(
     "setting, end",
     [
-        ("rings=1", ["outer boundary 0.0"]),
-        ("rings=2", ["solid thick 0.0", "dashed -0.1 to -0.9 by -0.1"]),
+        ("outer_ring=False", ["outer boundary 0.0"]),
+        ("outer_ring=True", ["solid thick 0.0", "dashed -0.1 to -0.9 by -0.1"]),
     ],
 )
 def test_cc_caption_lines(setting, end):
@@ -219,8 +228,8 @@ def test_cc_caption_lines(setting, end):
 @pytest.mark.parametrize(
     "setting, labels",
     [
-        ("rings=1", ["0.2", "0.4", "0.6", "0.8"]),
-        ("rings=2", ["0.2", "0.4", "0.6", "0.8", "1.0", "1.2"]),
+        ("outer_ring=False", ["0.2", "0.4", "0.6", "0.8"]),
+        ("outer_ring=True", ["0.2", "0.4", "0.6", "0.8", "1.0", "1.2"]),
     ],
 )
 def test_r_tick_labels(setting, labels):
@@ -228,8 +237,9 @@ def test_r_tick_labels(setting, labels):
     assert [t.get_text() for t in _tick_labels(ax)] == labels
 
 
-def test_page_layout_does_not_depend_on_rings():
-    (fig1, _ax1, art1), (fig2, _ax2, art2) = map(_drawn_figure, ("rings=1", "rings=2"))
+def test_page_layout_does_not_depend_on_outer_ring():
+    fig1, _ax1, art1 = _drawn_figure("outer_ring=False")
+    fig2, _ax2, art2 = _drawn_figure("outer_ring=True")
     for ax1, ax2 in zip(fig1.axes, fig2.axes, strict=True):
         np.testing.assert_allclose(ax1.get_position().extents, ax2.get_position().extents)
     for key in ("sector_text", "markerstick_keys"):
@@ -245,15 +255,15 @@ def test_rmsd_label_position_and_clearance(setting):
     label = artists["sector_text"][2]
     assert label.get_text() == "RMSD/SDQ,\nURMSD/SDQ"
     box = _box_in(fig, label)
-    fig2, _ax2, artists2 = _drawn_figure("rings=2")
+    fig2, _ax2, artists2 = _drawn_figure("outer_ring=True")
     np.testing.assert_allclose(box, _box_in(fig2, artists2["sector_text"][2]), atol=1e-6)
     others = _tick_labels(ax) + artists["cc_caption"]
     assert not [o for o in others if _overlap(box, _box_in(fig, o))]
 
 
-def _ink_gaps_in(rings, dpi=200):
+def _ink_gaps_in(outer_ring, dpi=200):
     """Gaps (inches) between the drawn ink of the RMSD/SDQ label and of its neighbors."""
-    fig, ax, _l, artists = mmd.make_fig_axes([], rings=rings, return_artists=True)
+    fig, ax, _l, artists = mmd.make_fig_axes([], outer_ring=outer_ring, return_artists=True)
     fig.set_dpi(dpi)
 
     def render():
@@ -296,10 +306,10 @@ def _ink_gaps_in(rings, dpi=200):
     return gaps
 
 
-@pytest.mark.parametrize("rings", [1, 2])
-def test_rmsd_label_ink_gap_is_at_least_a_tenth_of_an_inch(rings):
+@pytest.mark.parametrize("outer_ring", [False, True])
+def test_rmsd_label_ink_gap_is_at_least_a_tenth_of_an_inch(outer_ring):
     with plt.rc_context({"font.family": "DejaVu Sans"}):
-        gaps = _ink_gaps_in(rings)
+        gaps = _ink_gaps_in(outer_ring)
     assert len(gaps) == 3 and min(gaps.values()) >= 0.10, gaps
 
 
@@ -312,7 +322,7 @@ def test_r_tick_labels_clear_the_grayscale_bar(setting):
     assert ticks and not any(_overlap(t, f) for t in ticks for f in fixed)
 
 
-def test_adjust_markerstick_labels_with_one_ring():
+def test_adjust_markerstick_labels_without_outer_ring():
     # one label on its own marker, and one reaching past the boundary at r = 1: both must move
     metrics = [POS, ZERO]
     fig, ax, _l = mmd.make_fig_axes(metrics)

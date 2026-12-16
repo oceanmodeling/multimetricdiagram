@@ -27,12 +27,17 @@ The `text_polar()` helper function (see [Helper Functions](#helper-functions) be
 
 ### Customizing `make_fig_axes()`
 
-`make_fig_axes(metrics, *, rings=None, return_artists=False, **overrides)` requires `metrics`, a list or tuple of `calculate_metrics()` dicts (`[]` for a blank diagram), and uses it to choose how much of the diagram to draw:
+`make_fig_axes(metrics, *, outer_ring=None, return_artists=False, **overrides)` requires `metrics`, a list or tuple of `calculate_metrics()` dicts (`[]` for a blank diagram).
 
-- `rings=None` (default): omit the outer ring, where CC < 0, if no CC in `metrics` is negative; the inner circle then fills the same page width. The ring is kept if any CC is negative or `metrics` is empty.
-- `rings=1` or `rings=2`: always omit or always keep the ring.
+**Outer ring.** The diagram has two parts: an **inner sector** (URMSD/SDQ ≤ 1), where CC ≥ 0, and an **outer ring** around it (1 < URMSD/SDQ ≤ √2), where CC < 0. The outer ring is only useful when at least one model-observation pair is anti-correlated (CC < 0). When it is omitted, the inner sector is drawn larger to fill the same page width, so the result is not a crop of the full diagram: the whole background is rescaled to the page.
 
-Pass the metrics for every markerstick you plan to add; if more may come later, use `rings=2`. On a one-ring diagram, `add_markerstick()` raises an error for CC < 0. A long stick can pass `r = 1`, the outer boundary of a one-ring diagram, and cross the markerstick keys or the page edge; saving with `bbox_inches='tight'` keeps all of it.
+The `outer_ring` argument controls this choice:
+
+- `outer_ring=None` (default, automatic): draw the outer ring if `metrics` is empty or any dict in it has CC < 0. A CC that is negative only by rounding (≥ -1e-12) counts as 0 and does not add the ring.
+- `outer_ring=True`: always draw it, whatever `metrics` contains.
+- `outer_ring=False`: never draw it. `make_fig_axes()` itself does not reject a CC < 0 metric, but `add_markerstick()` raises an error if one is added to a diagram without the outer ring.
+
+Pass the metrics for every markerstick you plan to add, so the automatic choice sees them all; if more may come later, use `outer_ring=True`. Without the outer ring, `r = 1` is both the outer boundary and the CC = 0 contour. Sticks are not clipped there: a long one can pass `r = 1` and cross the markerstick keys or the page edge; saving with `bbox_inches='tight'` keeps all of it.
 
 The `**overrides` are settings that replace the defaults: `figsize_inch`, `margins_t_b_l_r_inch`, `vgap_legend_rel_polar_inch`, `fontsize`, and the dicts `grid_info` and `vdcc_info` (e.g. line widths of gridlines and CC contours). See its docstring in the [API Reference](reference/python-api.md) for the valid keys; an unknown name raises an error that lists them. With `return_artists=True` it also returns a dict of the background artists, for fine-tuning (see [Notes About the Code](#notes-about-the-code)).
 
@@ -90,7 +95,7 @@ Grouped by module; see [Package Layout](#package-layout).
 - **`metrics.py`**
     - `_check_spread()` — Check that SDQ can be computed (no underflow or overflow); used by `calculate_metrics`.
 - **`axes.py`**
-    - `_rings()`, `_page_scale()` — Check `metrics` and `rings` and choose the number of rings; scale radii so background elements keep their place on the page; used by `make_fig_axes`.
+    - `_outer_ring()`, `_radius_scale()` — Check `metrics` and `outer_ring` and choose whether to draw the outer ring; adjust radii for that choice, so background elements keep their place on the page; used by `make_fig_axes`.
     - `_check_axes_sizes()`, `_vd()`, `_cc()`, `_fmt_tick_k()` — Axes-size check, |VD| and CC at diagram positions, grayscale bar tick labels; used by `make_fig_axes`.
     - `_draw_polar_grid_and_reference_lines()`, `_draw_sector_text_and_cc_caption()`, `_draw_vd_shading_and_cc_contours()`, `_draw_markerstick_keys()`, `_draw_msdosd_grayscale_bar()` — Draw the diagram's background elements and MSD/OSD grayscale bar; used by `make_fig_axes`.
 - **`markerstick.py`**
