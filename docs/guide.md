@@ -39,6 +39,8 @@ The `outer_ring` argument controls this choice:
 
 Pass the metrics for every markerstick you plan to add, so the automatic choice sees them all; if more may come later, use `outer_ring=True`. Without the outer ring, `r = 1` is both the outer boundary and the CC = 0 contour. Sticks are not clipped there: a long one can pass `r = 1` and cross the markerstick keys or the page edge; saving with `bbox_inches='tight'` keeps all of it.
 
+The Taylor diagram's `make_fig_axes()` (`multimetricdiagram.alt.taylor`) works the same way, with `left_quadrant` in place of `outer_ring`: the **right quadrant** (CC ≥ 0) is always drawn, and the **left quadrant** (CC < 0) is drawn or omitted by the same rule. It also uses `metrics` to choose the outer radius.
+
 The `**overrides` are settings that replace the defaults: `figsize_inch`, `margins_t_b_l_r_inch`, `vgap_legend_rel_polar_inch`, `fontsize`, and the dicts `grid_info` and `vdcc_info` (e.g. line widths of gridlines and CC contours). See its docstring in the [API Reference](reference/python-api.md) for the valid keys; an unknown name raises an error that lists them. With `return_artists=True` it also returns a dict of the background artists, for fine-tuning (see [Notes About the Code](#notes-about-the-code)).
 
 ## Notes About the Code

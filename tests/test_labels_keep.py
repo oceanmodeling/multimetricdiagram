@@ -71,9 +71,9 @@ def test_isolated_label_stays_without_leader():
     assert results[0][2][0]._offset_inches == (0.0, 0.0)
 
 
-@pytest.mark.parametrize("quadrants", [1, 2])
-def test_isolated_label_stays_without_leader_taylor(quadrants):
-    _fig, ax, _l = taylor.make_fig_axes(quadrants=quadrants)
+@pytest.mark.parametrize("left_quadrant", [False, True])
+def test_isolated_label_stays_without_leader_taylor(left_quadrant):
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=left_quadrant)
     specs = [(_taylor_metrics(0.8, 0.9, 0.05), {"text": "Model"}, None)]
     _results, moved = _adjust(ax, specs, taylor.add_markerstick)
     assert moved == [False] and not _leaders(ax)

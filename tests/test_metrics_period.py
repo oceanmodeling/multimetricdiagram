@@ -116,5 +116,5 @@ def test_add_markerstick_accepts_period_metrics():
     _, ax, _ = mmd.make_fig_axes([])
     mmd.add_markerstick(ax, mmd.calculate_metrics(mod, obs, period=360))
     m = taylor.calculate_metrics(mod, obs, period=360)
-    _, ax, _ = taylor.make_fig_axes(metrics=[m])
+    _, ax, _ = taylor.make_fig_axes([m])
     taylor.add_markerstick(ax, m)

@@ -27,15 +27,15 @@ def test_reexports_are_the_top_level_functions(name):
     assert getattr(mmd.alt.taylor, name) is getattr(mmd, name)
 
 
-@pytest.mark.parametrize("quadrants", [1, 2])
-def test_adjust_labels_and_labeled_legend_on_taylor_figure(quadrants):
+@pytest.mark.parametrize("left_quadrant", [False, True])
+def test_adjust_labels_and_labeled_legend_on_taylor_figure(left_quadrant):
     taylor = mmd.alt.taylor
     rng = np.random.default_rng(3)
     obs = rng.normal(10.0, 2.0, 200)
-    fig, ax, ax_legend = taylor.make_fig_axes(quadrants=quadrants)
+    fig, ax, ax_legend = taylor.make_fig_axes([], left_quadrant=left_quadrant)
     results = []
     cases = [(0.9, 0.3, 0.6), (1.1, -0.4, 0.8), (0.8, 0.2, 1.0), (1.0, 0.0, 0.3)]
-    if quadrants == 2:
+    if left_quadrant:
         cases.append((-0.5, 0.2, 1.5))
     for i, (gain, bias, noise) in enumerate(cases):
         model = gain * (obs - 10) + 10 + bias + rng.normal(0, noise, 200)
