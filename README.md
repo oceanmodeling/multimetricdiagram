@@ -34,6 +34,8 @@ Full documentation is available at **[oceanmodeling.github.io/multimetricdiagram
 - **[User Guide & Notes](https://oceanmodeling.github.io/multimetricdiagram/guide/)** — function overview, layout/DPI notes, label de-crowding, legends, and package layout.
 - **[API Reference](https://oceanmodeling.github.io/multimetricdiagram/reference/python-api/)** — full public Python API for multimetric and Taylor diagrams.
 
+Presentation slides: Codiga, Daniel L., "Improved Model-Observation Comparisons: the Diagnostic Index of Agreement with Symmetry, and the Multimetric Diagram as an Alternative to the Taylor Diagram", NOAA Coastal Ocean Modeling Science Seminar, December 1, 2026. [Slides (PDF, 5 MB).](https://github.com/oceanmodeling/multimetricdiagram/blob/main/docs/assets/Codiga_2026-12-01_NOAACstlMdlgSciSem.pdf)
+
 ## Acknowledgments
 
 Label placement in `adjust_markerstick_labels()` was originally built on [textalloc](https://github.com/ckjellson/textalloc) by Christoffer Kjellson.
