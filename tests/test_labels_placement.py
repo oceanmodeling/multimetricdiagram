@@ -113,7 +113,7 @@ CLUSTER_MMD = [
 @pytest.mark.parametrize("diagram", ["taylor", "mmd"])
 def test_no_moved_label_overlaps_a_marker_or_stick_in_a_tight_cluster(diagram):
     if diagram == "taylor":
-        _fig, ax, _l = taylor.make_fig_axes()
+        _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=False)
         results, labels, moved = _adjust(ax, taylor.add_markerstick, CLUSTER_TAYLOR)
     else:
         _fig, ax, _l = mmd.make_fig_axes([])
@@ -131,9 +131,9 @@ def _inside_sector(ax, label):
     return bool(np.all(r <= ax.get_ylim()[1]) and np.all(rel <= thetamax - thetamin + 1e-9))
 
 
-@pytest.mark.parametrize("quadrants", [1, 2])
-def test_taylor_labels_end_inside_the_sector(quadrants):
-    _fig, ax, _l = taylor.make_fig_axes(quadrants=quadrants)
+@pytest.mark.parametrize("left_quadrant", [False, True])
+def test_taylor_labels_end_inside_the_sector(left_quadrant):
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=left_quadrant)
     specs = [
         (_taylor_metrics(1.45, 0.6, 0.05), {"text": "Near the arc"}, None),  # outside: past r_max
         (_taylor_metrics(0.6, 0.999, 0.05), {"text": "Near the axis"}, None),  # below the axis
@@ -157,7 +157,7 @@ def test_mmd_labels_end_inside_the_sector():
 
 
 def test_label_with_no_clear_spot_warns_naming_it():
-    _fig, ax, _l = taylor.make_fig_axes()
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=False)
     specs = [(_taylor_metrics(0.8, 0.9, 0.05), {"text": "Far too big", "fontsize": 120}, None)]
     with pytest.warns(UserWarning, match=r"no clear spot for label\(s\) Far too big"):
         _adjust(ax, taylor.add_markerstick, specs)
@@ -189,7 +189,7 @@ def test_equal_leaders_take_the_nearest_spot():
 # nearest clear spot's leader line would cross one of their sticks (cases found by search)
 STICK_IN_THE_WAY = {
     "taylor": (
-        taylor.make_fig_axes,
+        partial(taylor.make_fig_axes, [], left_quadrant=False),
         taylor.add_markerstick,
         [
             (_taylor_metrics(0.8, 0.9, 0.03), {"text": "Label A", "position": None}, None),
@@ -296,7 +296,7 @@ def _capture_margin(monkeypatch):
 # labels that must move: on their own marker (position None), alone or among other markersticks
 OWN_MARGIN_CASES = {
     "taylor alone": (
-        taylor.make_fig_axes,
+        partial(taylor.make_fig_axes, [], left_quadrant=False),
         taylor.add_markerstick,
         [(_taylor_metrics(0.8, 0.9, 0.2), {"text": "Label A", "position": None}, None)],
     ),

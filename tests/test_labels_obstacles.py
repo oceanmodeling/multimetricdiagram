@@ -104,9 +104,9 @@ def test_mmd_labels_avoid_r_tick_labels_and_sector_text():
     assert not any(_overlaps(label, o) for label in labels for o in ticks + sector)
 
 
-@pytest.mark.parametrize("quadrants", [1, 2])
-def test_taylor_labels_avoid_axis_titles_and_tick_labels(quadrants):
-    _fig, ax, _l = taylor.make_fig_axes(quadrants=quadrants)
+@pytest.mark.parametrize("left_quadrant", [False, True])
+def test_taylor_labels_avoid_axis_titles_and_tick_labels(left_quadrant):
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=left_quadrant)
     # markers just above the right axis, whose labels the search could put below it
     metrics = [_taylor_metrics(msd, 0.999, 0.05) for msd in (0.45, 0.62, 1.3)]
     labels = _adjusted_labels(ax, taylor.add_markerstick, metrics, "A long label")
@@ -118,7 +118,7 @@ def test_taylor_labels_avoid_axis_titles_and_tick_labels(quadrants):
 
 
 def test_user_tagged_artist_is_avoided():
-    _fig, ax, _l = taylor.make_fig_axes()
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=False)
     m = _taylor_metrics(0.8, 0.95, 0.05)
     theta, r = np.arccos(0.95), 0.8
     # a box-like text right where the label would go, tagged as an obstacle

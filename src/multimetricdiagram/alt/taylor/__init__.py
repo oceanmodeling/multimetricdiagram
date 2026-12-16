@@ -18,10 +18,12 @@ Functions
     adjust_markerstick_labels(), add_labeledmarker_legend(), text_polar()
         The top-level functions themselves
 
-make_fig_axes() options: quadrants=None (default: 2 if any dict passed as metrics= has CC < 0,
-else 1), or 1 (CC 0 to 1) or 2 (CC -1 to 1) to override; normalized=True (radii in units of
-OSD, default) or False (data units: then units and osd are needed, and r_max or metrics);
-r_max=None (default: fits the largest MSD in metrics=, with a labeled outer arc; else 1.5);
+make_fig_axes() takes the metrics of every markerstick to be added ([] for a blank diagram).
+Its options: left_quadrant=None (default, automatic: draw the left quadrant, CC < 0, if metrics
+is empty or any dict in it has CC < 0), True (always) or False (never: only the right quadrant,
+CC >= 0); normalized=True (radii in units of OSD, default) or False (data units: then units and
+osd are needed, and r_max if metrics is empty); r_max=None (default: fits the largest MSD in
+metrics, with a labeled outer arc; 1.5 if metrics is empty);
 grid_info (gridline styles, outer arc); pad_t_b_l_r_inch (room for labels); patternonly=False
 (True: axis titles without RMSD and "(marker)", for metrics from
 calculate_metrics(patternonly=True), which sets MB to 0 and RMSD to its zero-bias value, so
@@ -37,7 +39,7 @@ Example:
     >>> for name, gain, bias in [("A", 0.9, 0.3), ("B", 1.2, -0.4)]:
     ...     model = gain * (obs - 10) + 10 + bias + rng.normal(0, 0.8, obs.size)
     ...     metrics[name] = taylor.calculate_metrics(model, obs)
-    >>> fig, ax, ax_legend = taylor.make_fig_axes(metrics=list(metrics.values()))
+    >>> fig, ax, ax_legend = taylor.make_fig_axes(list(metrics.values()))
     >>> results = [taylor.add_markerstick(ax, m, label_info={"text": name})
     ...            for name, m in metrics.items()]
     >>> moved = taylor.adjust_markerstick_labels(ax, results)

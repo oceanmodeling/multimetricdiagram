@@ -5,7 +5,7 @@ from typing import Any
 
 import numpy as np
 
-from ...markerstick import MarkerStick, _draw_markerstick, _label_dicts
+from ...markerstick import _RING_TOL, MarkerStick, _draw_markerstick, _label_dicts
 from .axes import _OPTIONS_ATTR
 
 _REQUIRED = {
@@ -45,7 +45,9 @@ def add_markerstick(
 
     Args:
         ax: Polar axes from taylor.make_fig_axes().
-        metrics: Dict returned by taylor.calculate_metrics().
+        metrics: Dict returned by taylor.calculate_metrics(); CC must be >= 0 if make_fig_axes()
+            drew the diagram without the left quadrant (see its metrics and left_quadrant
+            arguments).
         markerstick_style: As in the top-level add_markerstick() (same defaults).
         label_info: As in the top-level add_markerstick() (same defaults), with label
             'position' 'outside' (default) away from the star, 'inside' toward it and
@@ -58,15 +60,12 @@ def add_markerstick(
         earlier 3-tuple: marker, stick, labels = taylor.add_markerstick(...).
 
     Raises:
-        ValueError: ax is not from taylor.make_fig_axes(); metrics lacks a required key, its
-            'ddof' is not 0 or 1, or its values violate the metric identities (named in the
-            message); CC < 0 on a 1-quadrant diagram (make the figure with
-            make_fig_axes(quadrants=2), or with metrics= so 2 quadrants are chosen); with
-            normalized=False, metrics['OSD'] differs from the diagram's osd; the diagram is
-            pattern-only (make_fig_axes(patternonly=True)) but MB is not 0 (metrics not from
-            calculate_metrics(patternonly=True)); a label dict has no 'text' key; or a label's
-            'position' is not 'outside', 'inside' or 'beside'.
-        TypeError: label_info is not None, a dict or a list, or a list item is not a dict.
+        ValueError: ax is not from taylor.make_fig_axes(); metrics is incomplete or inconsistent;
+            CC < 0 on a diagram without the left quadrant (pass all the metrics to
+            make_fig_axes(), or use its left_quadrant=True); with normalized=False,
+            metrics['OSD'] differs from the diagram's osd; the diagram is pattern-only but MB is
+            not 0; or a label dict is invalid.
+        TypeError: label_info, or an item in it, has the wrong type.
 
     Warns:
         UserWarning: the marker's radius is beyond the diagram's r_max (it is still drawn;
@@ -112,10 +111,10 @@ def add_markerstick(
         )
     label_dicts = _label_dicts(label_info)
     cc = metrics['CC']
-    if options['quadrants'] == 1 and cc < 0:
+    if not options['left_quadrant'] and cc < -_RING_TOL:
         raise ValueError(
-            f"CC={cc!r} < 0 is outside a 1-quadrant Taylor diagram; use make_fig_axes(quadrants=2)"
-            " or pass the metrics to make_fig_axes(metrics=...) to choose quadrants from them"
+            f"CC={cc!r} < 0 is outside a diagram without the left quadrant; pass the metrics for "
+            "all markersticks to make_fig_axes(), or use make_fig_axes(..., left_quadrant=True)"
         )
     if options['normalized']:
         r, mb = metrics['MSDonOSD'], metrics['MBonOSD']

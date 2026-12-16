@@ -12,31 +12,55 @@ from matplotlib.ticker import MaxNLocator
 from ..._text import text_polar
 from ...axes import _check_axes_sizes
 from ...labels import _OBSTACLE_GID
+from ...markerstick import _RING_TOL
 
 _OPTIONS_ATTR = '_mmd_taylor_options'  # on ax_polar, read by add_markerstick()
 _CC_TICKS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.99)
 _TICK_LOCATOR = MaxNLocator(nbins=6, steps=[1, 2, 2.5, 5, 10])  # round MSD/OSD radii
 _LABEL_GAP = 0.4  # fontsize fractions, from an axis or the arc to its tick labels
 _TITLE_GAP = 0.6  # fontsize fractions, from tick labels to their title
-_TITLES_GAP = 2.0  # fontsize fractions, between the two titles under a 2-quadrant axis
+_TITLES_GAP = 2.0  # fontsize fractions, between the two titles with the left quadrant
 _CC_TITLE = "CC (marker)"  # beyond the outer arc
 
 
-def make_fig_axes(*, return_artists: bool = False, **overrides: Any) -> tuple[Any, ...]:
+def make_fig_axes(
+    metrics: list[dict[str, Any]] | tuple[dict[str, Any], ...],
+    *,
+    left_quadrant: bool | None = None,
+    return_artists: bool = False,
+    **overrides: Any,
+) -> tuple[Any, ...]:
     """
     Create the Taylor diagram figure and its polar and legend axes.
 
     Each model is placed at radius MSD (its standard deviation) and angle arccos(CC); the star
     is the observations (radius OSD, CC = 1), so a marker's distance from the star is URMSD.
+    The diagram has a right quadrant (CC >= 0) and, if needed, a left quadrant (CC < 0). Without
+    the left quadrant, the right quadrant is drawn larger, to fill the same page width.
+
     Above the diagram is an empty legend axes for add_labeledmarker_legend() or matplotlib's
     ax.legend() / fig.legend(). Page size, margins and font size are those of the top-level
     make_fig_axes(); there is no shading or grayscale bar.
 
     Args:
+        metrics: List or tuple of calculate_metrics() dicts (this module's), for the automatic
+            left_quadrant and r_max choices. Pass the metrics for every markerstick you plan to
+            add. If more may come later, use left_quadrant=True. An empty list is allowed, for a
+            blank diagram.
+        left_quadrant: Whether to draw the left quadrant (CC < 0) beside the right quadrant:
+
+            - None (default, automatic): draw it if metrics is empty or any dict in it has
+              CC < 0.
+            - True: always draw it.
+            - False: never draw it; only the right quadrant (CC >= 0) is drawn.
+
+            A CC that is negative only by rounding (>= -1e-12) counts as 0. Without the left
+            quadrant, add_markerstick() raises for CC < 0; make_fig_axes() does not.
         return_artists: False (default): return (fig, ax_polar, ax_legend). True: also return
             a dict of the background artists, grouped, to restyle or remove them (e.g.
             thinner lines for a smaller figure). Keys, in drawing order, each an artist or a
             list of artists (all text is text_polar() patches):
+
             - 'cc_radials': the dotted radials of constant CC (Line2Ds).
             - 'msd_circles': the dashed MSD/OSD circles about the origin (Line2Ds).
             - 'rmsd_circles': the solid RMSD/OSD circles about the star (Line2Ds).
@@ -46,26 +70,24 @@ def make_fig_axes(*, return_artists: bool = False, **overrides: Any) -> tuple[An
             - 'cc_tick_labels': the CC values along the outer arc.
             - 'cc_title': 'CC (marker)', beyond the outer arc.
             - 'star': the star (Line2D).
+
             Not included: the axes' own spines and patch (the outer arc is
             ax_polar.spines['polar']).
         **overrides: Optional settings replacing the defaults in the function body (config):
             figsize_inch, margins_t_b_l_r_inch, vgap_legend_rel_polar_inch and fontsize, as in
             the top-level make_fig_axes(); and
-            - quadrants: None (default: 2 if any dict in metrics has CC < 0, else 1), or 1
-              (CC 0 to 1) or 2 (CC -1 to 1) to choose. On 1 quadrant, add_markerstick() raises
-              for CC < 0.
-            - metrics: list of calculate_metrics() dicts (e.g. those to be plotted), for the
-              quadrants=None and r_max=None choices; default None.
+
             - normalized: True (default; radii in units of OSD, star at 1) or False (data
               units; then units (str, e.g. 'm/s') and osd (the observations' OSD, from
-              calculate_metrics()) are required, and r_max or metrics; the star is at osd).
-            - r_max: outer radius; None (default): with metrics, the first round MSD tick at
-              or above max(1.5 x the star radius, 1.05 x the largest marker radius), i.e.
-              max(1.5, 1.05 x the largest MSD/OSD) normalized and max(1.5 x osd, 1.05 x the
-              largest MSD) unnormalized, so the outer arc is labeled; without metrics 1.5
+              calculate_metrics()) are required, and r_max if metrics is empty; the star is at
+              osd).
+            - r_max: outer radius; None (default): if metrics is not empty, the first round MSD
+              tick at or above max(1.5 x the star radius, 1.05 x the largest marker radius),
+              i.e. max(1.5, 1.05 x the largest MSD/OSD) normalized and max(1.5 x osd, 1.05 x
+              the largest MSD) unnormalized, so the outer arc is labeled; if it is empty, 1.5
               (normalized only).
             - pad_t_b_l_r_inch: room around the diagram for its labels (default depends on
-              quadrants).
+              whether the left quadrant is drawn).
             - grid_info: dict whose keys are merged into grid_info_defaults: line width,
               linestyle, color and zorder of each gridline family; outer arc width and color.
             - patternonly: False (default) or True, for metrics from
@@ -77,17 +99,16 @@ def make_fig_axes(*, return_artists: bool = False, **overrides: Any) -> tuple[An
         with return_artists=True, (fig, ax_polar, ax_legend, artists), artists the dict above.
 
     Raises:
-        TypeError: an unknown keyword (the message lists the valid names); patternonly is not
-            a bool.
-        ValueError: quadrants is not None, 1 or 2; metrics is not a list of dicts with 'CC'
-            (and 'MSDonOSD' or 'MSD' to choose r_max); normalized is not a bool;
-            normalized=False without units, osd, or both r_max and metrics, or normalized=True
-            with units or osd; units is not a
-            str; osd or r_max is not a finite number > 0, or r_max is not beyond the star; an
-            unknown grid_info key (the message lists the valid keys); the polar or legend
-            axes would get a width or height <= 0 (the message names each and its size in
-            inches); or patternonly=True with a metrics dict whose MB is not 0 (not from
-            calculate_metrics(patternonly=True)).
+        TypeError: metrics is missing, or an unknown keyword (the message lists the valid names);
+            patternonly is not a bool.
+        ValueError: metrics is not a list or tuple of dicts with 'CC' (and 'MSDonOSD' or 'MSD' to
+            choose r_max); left_quadrant is not None, True or False; normalized is not a bool;
+            normalized=False without units or osd, or without r_max if metrics is empty, or
+            normalized=True with units or osd; units is not a str; osd or r_max is not
+            a finite number > 0, or r_max is not beyond the star; an unknown grid_info key (the
+            message lists the valid keys); the polar or legend axes would get a width or height
+            <= 0 (the message names each and its size in inches); or patternonly=True with a
+            metrics dict whose MB is not 0 (not from calculate_metrics(patternonly=True)).
 
     Notes:
         Gridlines, gray: radial lines of constant CC (dotted); circles about the origin of
@@ -98,14 +119,15 @@ def make_fig_axes(*, return_artists: bool = False, **overrides: Any) -> tuple[An
 
         The horizontal axis right of the origin is labeled where the star-centered circles
         cross it, on both sides of the star, with their RMSD/OSD values; the star itself
-        and the origin are not labeled there. The MSD/OSD axis (vertical, or with 2
-        quadrants the horizontal axis left of the origin) is labeled where the
+        and the origin are not labeled there. The MSD/OSD axis (vertical, or with the
+        left quadrant the horizontal axis left of the origin) is labeled where the
         origin-centered circles cross it, from 0 at the origin to r_max. CC is labeled along
         the outer arc. Titles: the horizontal axis "Solid contours: RMSD/OSD (stick tip),
         URMSD/OSD (marker)", the MSD/OSD axis "Dashed contours: MSD/OSD (marker)" (with
         normalized=False, "Solid contours: RMSD (stick tip), URMSD (marker) [units]" and
-        "Dashed contours: MSD (marker) [units]"), and "CC (marker)" beyond the outer arc; with 2
-        quadrants the MSD title moves left of its half's middle if needed to clear the other.
+        "Dashed contours: MSD (marker) [units]"), and "CC (marker)" beyond the outer arc;
+        with the left quadrant the MSD title moves left of its half's middle if needed to clear
+        the other.
         With patternonly=True the titles are "Solid contours: URMSD/OSD" and "Dashed contours:
         MSD/OSD" ("Solid contours: URMSD [units]" and "Dashed contours: MSD [units]" with
         normalized=False); "CC (marker)" is unchanged.
@@ -119,8 +141,6 @@ def make_fig_axes(*, return_artists: bool = False, **overrides: Any) -> tuple[An
         "margins_t_b_l_r_inch": (1, 1, 0.5, 0.5),
         "vgap_legend_rel_polar_inch": 0,
         "fontsize": 10,
-        "quadrants": None,
-        "metrics": None,
         "normalized": True,
         "units": None,
         "osd": None,
@@ -145,13 +165,15 @@ def make_fig_axes(*, return_artists: bool = False, **overrides: Any) -> tuple[An
         "outer_arc_lw": 1.5,
         "outer_arc_color": "k",
     }
-    pad_defaults = {1: (0.45, 0.55, 0.7, 0.45), 2: (0.7, 0.55, 0.5, 0.5)}
+    pad_defaults = {False: (0.45, 0.55, 0.7, 0.45), True: (0.7, 0.55, 0.5, 0.5)}  # left_quadrant
     unknown = [k for k in overrides if k not in config]
     if unknown:
+        hint = "; use left_quadrant instead of quadrants" if "quadrants" in unknown else ""
         raise TypeError(
             f"make_fig_axes() got unexpected keyword argument(s) "
-            f"{', '.join(map(repr, unknown))}; valid names: {', '.join(config)}"
+            f"{', '.join(map(repr, unknown))}; valid names: {', '.join(config)}{hint}"
         )
+    left_quadrant = _left_quadrant(left_quadrant, metrics)
     config.update(overrides)
     unknown = [k for k in config["grid_info"] if k not in grid_info_defaults]
     if unknown:
@@ -162,23 +184,20 @@ def make_fig_axes(*, return_artists: bool = False, **overrides: Any) -> tuple[An
     patternonly = config["patternonly"]
     if not isinstance(patternonly, (bool, np.bool_)):
         raise TypeError(f"patternonly must be a bool, got {patternonly!r}")
-    quadrants = _quadrants(config["quadrants"], config["metrics"])
     if patternonly:
-        _check_patternonly_metrics(config["metrics"])
+        _check_patternonly_metrics(metrics)
     normalized, units = config["normalized"], config["units"]
-    star_r, r_max = _check_options(
-        quadrants, normalized, units, config["osd"], config["r_max"], config["metrics"]
-    )
+    star_r, r_max = _check_options(normalized, units, config["osd"], config["r_max"], metrics)
     figsize_inch = config["figsize_inch"]
     margins_t_b_l_r_inch = config["margins_t_b_l_r_inch"]
     fontsize = config["fontsize"]
     grid_info = {**grid_info_defaults, **config["grid_info"]}
-    pad_t, pad_b, pad_l, pad_r = config["pad_t_b_l_r_inch"] or pad_defaults[quadrants]
+    pad_t, pad_b, pad_l, pad_r = config["pad_t_b_l_r_inch"] or pad_defaults[left_quadrant]
 
     # layout (inches): diagram (box_w x box_h) at the bottom, legend axes on top
     wid_inch = figsize_inch[0] - margins_t_b_l_r_inch[2] - margins_t_b_l_r_inch[3]
     box_w = wid_inch - pad_l - pad_r
-    box_h = box_w if quadrants == 1 else box_w / 2
+    box_h = box_w / 2 if left_quadrant else box_w
     box_bottom = margins_t_b_l_r_inch[1] + pad_b
     # the polar axes box is square: matplotlib pads a half disk's bounding box to a square, so
     # that box reaches a quarter of its width below and above the half disk
@@ -202,7 +221,7 @@ def make_fig_axes(*, return_artists: bool = False, **overrides: Any) -> tuple[An
     )
     ax_polar = fig.add_axes(pos, projection='polar', zorder=0)
     ax_polar.set_thetamin(0.0)  # type: ignore
-    ax_polar.set_thetamax(90.0 * quadrants)  # type: ignore
+    ax_polar.set_thetamax(180.0 if left_quadrant else 90.0)  # type: ignore
     ax_polar.set_ylim(0, r_max)
     ax_polar.set_autoscale_on(False)
     ax_polar.set_xticks([])
@@ -216,7 +235,7 @@ def make_fig_axes(*, return_artists: bool = False, **overrides: Any) -> tuple[An
         ax_polar,
         _OPTIONS_ATTR,
         {
-            "quadrants": quadrants,
+            "left_quadrant": left_quadrant,
             "normalized": bool(normalized),
             "osd": None if normalized else star_r,
             "star_r": star_r,
@@ -235,11 +254,13 @@ def make_fig_axes(*, return_artists: bool = False, **overrides: Any) -> tuple[An
     ax_legend.axis('off')
 
     msd_ticks = _radius_ticks(r_max)
-    rmsd_radii = _rmsd_radii(msd_ticks[1] - msd_ticks[0], quadrants, star_r, r_max)
-    artists = _draw_gridlines(ax_polar, quadrants, star_r, r_max, msd_ticks, rmsd_radii, grid_info)
+    rmsd_radii = _rmsd_radii(msd_ticks[1] - msd_ticks[0], left_quadrant, star_r, r_max)
+    artists = _draw_gridlines(
+        ax_polar, left_quadrant, star_r, r_max, msd_ticks, rmsd_radii, grid_info
+    )
     artists |= _draw_axis_labels(
         ax_polar,
-        quadrants,
+        left_quadrant,
         normalized,
         units,
         star_r,
@@ -247,10 +268,10 @@ def make_fig_axes(*, return_artists: bool = False, **overrides: Any) -> tuple[An
         msd_ticks,
         rmsd_radii,
         fontsize,
-        72 * box_w / (r_max * (1 if quadrants == 1 else 2)),
+        72 * box_w / (r_max * (2 if left_quadrant else 1)),
         patternonly,
     )
-    artists |= _draw_cc_labels(ax_polar, quadrants, r_max, fontsize)
+    artists |= _draw_cc_labels(ax_polar, left_quadrant, r_max, fontsize)
     # star at the reference point: the observations
     (artists["star"],) = ax_polar.plot(
         0,
@@ -268,21 +289,30 @@ def make_fig_axes(*, return_artists: bool = False, **overrides: Any) -> tuple[An
     return fig, ax_polar, ax_legend
 
 
-def _quadrants(quadrants, metrics):
-    """quadrants as given (1 or 2), or for None, 2 if any metrics dict has CC < 0, else 1."""
-    if metrics is not None and (
-        not isinstance(metrics, (list, tuple))
-        or not all(isinstance(m, dict) and 'CC' in m for m in metrics)
+def _left_quadrant(left_quadrant, metrics):
+    """Whether to draw the left quadrant: left_quadrant as given (True or False), or for None, True
+    if metrics is empty or any dict has CC < 0 (by more than rounding), else False; after checking
+    both (see make_fig_axes() Raises)."""
+    if not isinstance(metrics, (list, tuple)) or any(
+        not isinstance(m, dict) or 'CC' not in m for m in metrics
     ):
-        raise ValueError("metrics must be a list of calculate_metrics() dicts (with 'CC')")
-    if quadrants is None:
-        return 2 if metrics and any(m['CC'] < 0 for m in metrics) else 1
-    return quadrants
+        raise ValueError(
+            "metrics must be a list or tuple of calculate_metrics() dicts (with 'CC'); "
+            "use [] for a blank diagram"
+        )
+    if left_quadrant is None:
+        return not metrics or any(m['CC'] < -_RING_TOL for m in metrics)
+    # check the type, not the value: 1 == True and 0 == False
+    if not isinstance(left_quadrant, (bool, np.bool_)):
+        raise ValueError(  # noqa: TRY004 (ValueError is documented and tested)
+            f"left_quadrant must be None (automatic), True or False, got {left_quadrant!r}"
+        )
+    return bool(left_quadrant)
 
 
 def _check_patternonly_metrics(metrics):
     """For patternonly=True: every metrics dict must have zero bias (MB/OSD = 0, or MB = 0)."""
-    biased = [i for i, m in enumerate(metrics or ()) if m.get('MBonOSD', m.get('MB', 0)) != 0]
+    biased = [i for i, m in enumerate(metrics) if m.get('MBonOSD', m.get('MB', 0)) != 0]
     if biased:
         raise ValueError(
             f"patternonly=True needs zero-bias metrics, but metrics[{biased[0]}] has MB != 0; "
@@ -290,10 +320,8 @@ def _check_patternonly_metrics(metrics):
         )
 
 
-def _check_options(quadrants, normalized, units, osd, r_max, metrics):
+def _check_options(normalized, units, osd, r_max, metrics):
     """(star radius, r_max) after checking the make_fig_axes() options; see its Raises."""
-    if isinstance(quadrants, bool) or quadrants not in (1, 2):
-        raise ValueError(f"quadrants must be None (automatic), 1 or 2, got {quadrants!r}")
     if not isinstance(normalized, (bool, np.bool_)):
         raise ValueError(  # noqa: TRY004 (ValueError is documented and tested)
             f"normalized must be True or False, got {normalized!r}"
@@ -309,7 +337,7 @@ def _check_options(quadrants, normalized, units, osd, r_max, metrics):
     else:
         missing = [name for name, value in (("units", units), ("osd", osd)) if value is None]
         if r_max is None and not metrics:
-            missing.append("r_max (or metrics=, to choose it)")
+            missing.append("r_max (or non-empty metrics, to choose it)")
         if missing:
             raise ValueError(f"normalized=False needs {', '.join(missing)}")
         if not isinstance(units, str):
@@ -353,10 +381,10 @@ def _radius_ticks(r_max):
     return ticks[(ticks >= 0) & (ticks <= r_max * (1 + 1e-9))]
 
 
-def _rmsd_radii(step, quadrants, star_r, r_max):
+def _rmsd_radii(step, left_quadrant, star_r, r_max):
     """Radii of the star-centered circles: multiples of step out to the diagram's farthest
-    point from the star ((0, r_max), or (-r_max, 0) with 2 quadrants)."""
-    farthest = np.hypot(star_r, r_max) if quadrants == 1 else star_r + r_max
+    point from the star ((0, r_max), or (-r_max, 0) with the left quadrant)."""
+    farthest = star_r + r_max if left_quadrant else np.hypot(star_r, r_max)
     return step * np.arange(1, int(farthest / step * (1 + 1e-9)) + 1)
 
 
@@ -375,11 +403,11 @@ def _ink_size_em(texts):
     return max(e.width for e in extents), max(e.height for e in extents)
 
 
-def _draw_gridlines(ax, quadrants, star_r, r_max, msd_ticks, rmsd_radii, grid_info):
+def _draw_gridlines(ax, left_quadrant, star_r, r_max, msd_ticks, rmsd_radii, grid_info):
     """CC radials, MSD/OSD circles about the origin and RMSD/OSD circles about the star,
     clipped to the diagram by its axes patch; returns them, grouped (see make_fig_axes())."""
     drawn = {"cc_radials": [], "msd_circles": [], "rmsd_circles": []}
-    for cc in _CC_TICKS + (tuple(-c for c in _CC_TICKS) if quadrants == 2 else ()):
+    for cc in _CC_TICKS + (tuple(-c for c in _CC_TICKS) if left_quadrant else ()):
         drawn["cc_radials"] += ax.plot(
             [np.arccos(cc)] * 2,
             [0, r_max],
@@ -388,7 +416,7 @@ def _draw_gridlines(ax, quadrants, star_r, r_max, msd_ticks, rmsd_radii, grid_in
             linewidth=grid_info["cc_radials_lw"],
             zorder=grid_info["cc_radials_zo"],
         )
-    theta = np.linspace(0, quadrants * np.pi / 2, 361)
+    theta = np.linspace(0, np.pi if left_quadrant else np.pi / 2, 361)
     for rho in msd_ticks[(msd_ticks > 0) & (msd_ticks < r_max)]:  # r_max: the outer arc
         drawn["msd_circles"] += ax.plot(
             theta,
@@ -426,7 +454,7 @@ def _axis_titles(normalized, units, patternonly=False):
 
 def _draw_axis_labels(
     ax,
-    quadrants,
+    left_quadrant,
     normalized,
     units,
     star_r,
@@ -458,7 +486,7 @@ def _draw_axis_labels(
     rmsd_title, msd_title = _axis_titles(normalized, units, patternonly)
     titles = [text_polar(ax, 0.0, r_max / 2, rmsd_title, va="top", out_offset=below, **style)]
 
-    if quadrants == 1:
+    if not left_quadrant:
         msd = [
             text_polar(ax, np.pi / 2, rho, label, ha="right", cw_offset=-_LABEL_GAP, **style)
             for rho, label in zip(msd_ticks, msd_labels)
@@ -495,13 +523,13 @@ def _draw_axis_labels(
     return {"rmsd_tick_labels": rmsd_ticks, "msd_tick_labels": msd, "axis_titles": titles}
 
 
-def _draw_cc_labels(ax, quadrants, r_max, fontsize):
+def _draw_cc_labels(ax, left_quadrant, r_max, fontsize):
     """CC values along the outer arc, reading outward (upright), except 1 (it would crowd the
     horizontal axis's last tick label), and a horizontal _CC_TITLE
-    just outside them, between the 0.6 and 0.7 labels (1 quadrant) or 0.4 and 0.5 (2
-    quadrants). Returns them, grouped (see make_fig_axes())."""
+    just outside them, between the 0.4 and 0.5 labels with the left quadrant, else 0.6 and 0.7.
+    Returns them, grouped (see make_fig_axes())."""
     values = (0.0, *_CC_TICKS)
-    if quadrants == 2:
+    if left_quadrant:
         values += tuple(-c for c in _CC_TICKS) + (-1.0,)
     labels = [f"{c:g}" for c in values]
     style = {"fontsize": fontsize, "color": "k", "gid": _OBSTACLE_GID}
@@ -528,7 +556,7 @@ def _draw_cc_labels(ax, quadrants, r_max, fontsize):
                     **style,
                 )
             )
-    low, high = (0.6, 0.7) if quadrants == 1 else (0.4, 0.5)
+    low, high = (0.4, 0.5) if left_quadrant else (0.6, 0.7)
     theta = np.arccos((low + high) / 2)
     # center distance beyond the arc: tick labels, a gap, then half the title along the radial
     cc_w, cc_h = _ink_size_em([_CC_TITLE])

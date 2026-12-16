@@ -44,7 +44,7 @@ def _marker_and_stick_end(result):
 
 
 def test_returns_a_markerstick_of_the_drawn_artists():
-    _fig, ax, _l = taylor.make_fig_axes()
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=False)
     result = taylor.add_markerstick(ax, _tm(1.2, 2.0, 0.8, 0.3), label_info={"text": "A"})
     assert isinstance(result, MarkerStick)
     assert result.marker in ax.collections and result.stick in ax.lines
@@ -56,7 +56,7 @@ def test_returns_a_markerstick_of_the_drawn_artists():
 
 @pytest.mark.parametrize("options", [{}, UNNORMALIZED], ids=["normalized", "unnormalized"])
 def test_marker_at_msd_and_arccos_cc(options):
-    _fig, ax, _l = taylor.make_fig_axes(**options)
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=False, **options)
     marker, _s, _l = taylor.add_markerstick(ax, _tm(1.2, 2.0, 0.8, 0.3))
     theta, r = marker.get_offsets()[0]
     assert theta == pytest.approx(np.arccos(0.8), abs=1e-12)
@@ -67,11 +67,10 @@ def test_marker_at_msd_and_arccos_cc(options):
 POSITIONS = {"above star": (1.25, 0.8), "inside": (0.7, 0.9), "outside": (1.4, 0.6)}
 
 
-@pytest.mark.parametrize("quadrants", [2])
 @pytest.mark.parametrize("mb", [0.3, -0.3], ids=["MB>0", "MB<0"])
 @pytest.mark.parametrize("msd, cc", list(POSITIONS.values()), ids=list(POSITIONS))
-def test_stick_tangent_to_star_circle_clockwise_for_positive_mb(quadrants, msd, cc, mb):
-    _fig, ax, _l = taylor.make_fig_axes(quadrants=quadrants)
+def test_stick_tangent_to_star_circle_clockwise_for_positive_mb(msd, cc, mb):
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=True)
     p, end = _marker_and_stick_end(taylor.add_markerstick(ax, _tm(msd, 1.0, cc, mb)))
     radial, stick = p - (1.0, 0.0), end - p
     assert np.dot(radial, stick) == pytest.approx(0, abs=1e-12)  # tangent
@@ -83,7 +82,7 @@ def test_stick_tangent_to_star_circle_clockwise_for_positive_mb(quadrants, msd, 
 @pytest.mark.parametrize("options", [{}, UNNORMALIZED], ids=["normalized", "unnormalized"])
 @pytest.mark.parametrize("mb", [0.4, -0.4], ids=["MB>0", "MB<0"])
 def test_marker_at_star_has_horizontal_stick(options, mb):
-    _fig, ax, _l = taylor.make_fig_axes(**options)
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=False, **options)
     osd = options.get("osd", 1.0)
     p, end = _marker_and_stick_end(taylor.add_markerstick(ax, _tm(osd, osd, 1.0, mb * osd)))
     assert p == pytest.approx([osd, 0], abs=1e-12)
@@ -108,25 +107,15 @@ def test_stick_end_on_rmsd_circle_with_ddof_0(model, observation, normalized):
     options = {} if normalized else {"normalized": False, "units": "u", "osd": m["OSD"]}
     if not normalized:
         options["r_max"] = 3 * m["OSD"]
-    _fig, ax, _l = taylor.make_fig_axes(quadrants=2, **options)
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=True, **options)
     _p, end = _marker_and_stick_end(taylor.add_markerstick(ax, m))
     star = 1.0 if normalized else m["OSD"]
     rmsd = m["RMSDonOSD"] if normalized else m["RMSD"]
     assert np.hypot(end[0] - star, end[1]) == pytest.approx(rmsd, abs=1e-9)
 
 
-def test_negative_cc_on_one_quadrant_raises():
-    _fig, ax, _l = taylor.make_fig_axes()
-    with pytest.raises(ValueError, match=r"CC=-0.5 < 0 .* use make_fig_axes\(quadrants=2\)"):
-        taylor.add_markerstick(ax, _tm(1.0, 1.0, -0.5, 0.1))
-    assert not ax.collections
-    _fig, ax, _l = taylor.make_fig_axes(quadrants=2)
-    marker, _s, _l = taylor.add_markerstick(ax, _tm(1.0, 1.0, -0.5, 0.1))
-    assert marker.get_offsets()[0][0] == pytest.approx(np.arccos(-0.5))
-
-
 def test_osd_mismatch_raises():
-    _fig, ax, _l = taylor.make_fig_axes(**UNNORMALIZED)
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=False, **UNNORMALIZED)
     taylor.add_markerstick(ax, _tm(1.0, 2.0 * (1 + 1e-9), 0.8, 0.1))  # within np.isclose
     with pytest.raises(ValueError, match=r"metrics\['OSD'\]=2.5 differs from the diagram's"):
         taylor.add_markerstick(ax, _tm(1.0, 2.5, 0.8, 0.1))
@@ -139,7 +128,7 @@ def test_axes_not_from_taylor_raises():
 
 
 def test_missing_metric_raises():
-    _fig, ax, _l = taylor.make_fig_axes()
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=False)
     m = _tm(1.0, 1.0, 0.8, 0.1)
     del m["URMSDonOSD"]
     with pytest.raises(ValueError, match=r"Missing metrics: \{'URMSDonOSD'\}"):
@@ -159,7 +148,7 @@ def test_missing_metric_raises():
     ids=["norm-beyond", "norm-at", "norm-inside", "data-beyond", "data-at", "data-inside"],
 )
 def test_marker_beyond_r_max_warns(options, msd, osd, warns):
-    _fig, ax, _l = taylor.make_fig_axes(**options)
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=False, **options)
     m = _tm(msd, osd, 0.9, 0.1)
     if warns:
         with pytest.warns(
@@ -175,7 +164,7 @@ def test_marker_beyond_r_max_warns(options, msd, osd, warns):
 
 def test_patternonly_metrics_on_patternonly_diagram_draw_no_stick():
     m = taylor.calculate_metrics(OBS + NOISE, OBS, patternonly=True)
-    _fig, ax, _ = taylor.make_fig_axes(metrics=[m], patternonly=True)
+    _fig, ax, _ = taylor.make_fig_axes([m], patternonly=True)
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         _marker, stick, _labels = taylor.add_markerstick(ax, m)
@@ -186,14 +175,14 @@ def test_patternonly_metrics_on_patternonly_diagram_draw_no_stick():
 def test_biased_metrics_on_patternonly_diagram_raise():
     m = taylor.calculate_metrics(OBS + NOISE + 0.5, OBS)
     with pytest.raises(ValueError, match=r"patternonly=True"):
-        taylor.make_fig_axes(metrics=[m], patternonly=True)
-    _fig, ax, _ = taylor.make_fig_axes(patternonly=True)
+        taylor.make_fig_axes([m], patternonly=True)
+    _fig, ax, _ = taylor.make_fig_axes([], left_quadrant=False, patternonly=True)
     with pytest.raises(ValueError, match=r"pattern-only"):
         taylor.add_markerstick(ax, m)
 
 
 def test_patternonly_metrics_on_default_diagram_warn():
     m = taylor.calculate_metrics(OBS + NOISE, OBS, patternonly=True)
-    _fig, ax, _ = taylor.make_fig_axes()
+    _fig, ax, _ = taylor.make_fig_axes([], left_quadrant=False)
     with pytest.warns(UserWarning, match=r"make_fig_axes\(patternonly=True\)"):
         taylor.add_markerstick(ax, m)

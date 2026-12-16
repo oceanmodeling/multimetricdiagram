@@ -35,14 +35,22 @@ def calculate_metrics(
 
     Returns:
         dict with keys:
-            MSD, OSD: model and observation standard deviations.
-            CC: correlation coefficient, -1 to +1.
-            RMSD, URMSD, MB: root-mean-square, unbiased root-mean-square and mean
-                differences, as in the top-level calculate_metrics().
-            n: sample size (int).
-            ddof: the ddof used, 0 or 1 (int).
-            period: the period given (None by default).
-            MSDonOSD, RMSDonOSD, URMSDonOSD, MBonOSD: MSD, RMSD, URMSD and MB divided by OSD.
+
+            - MSD: model standard deviation.
+            - OSD: observation standard deviation.
+            - CC: correlation coefficient, -1 to +1.
+            - RMSD: root-mean-square difference, as in the top-level calculate_metrics().
+            - URMSD: unbiased root-mean-square difference, as in the top-level
+              calculate_metrics().
+            - MB: mean difference, as in the top-level calculate_metrics().
+            - n: sample size (int).
+            - ddof: the ddof used, 0 or 1 (int).
+            - period: the period given (None by default).
+            - MSDonOSD: MSD divided by OSD.
+            - RMSDonOSD: RMSD divided by OSD.
+            - URMSDonOSD: URMSD divided by OSD.
+            - MBonOSD: MB divided by OSD.
+
             With patternonly=True, MB and MBonOSD are 0 and RMSD and RMSDonOSD the zero-bias
             values (see patternonly).
 

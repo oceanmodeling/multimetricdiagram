@@ -32,8 +32,11 @@ TAYLOR_KEYS = [
 DIAGRAMS = {
     "mmd-with-outer-ring": (mmd.make_fig_axes, {"metrics": [], "outer_ring": True}),
     "mmd-without-outer-ring": (mmd.make_fig_axes, {"metrics": [], "outer_ring": False}),
-    "taylor-1q": (taylor.make_fig_axes, {"quadrants": 1}),
-    "taylor-2q": (taylor.make_fig_axes, {"quadrants": 2}),
+    "taylor-without-left-quadrant": (
+        taylor.make_fig_axes,
+        {"metrics": [], "left_quadrant": False},
+    ),
+    "taylor-with-left-quadrant": (taylor.make_fig_axes, {"metrics": [], "left_quadrant": True}),
 }
 
 

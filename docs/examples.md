@@ -13,7 +13,7 @@
 
 The examples use these lists, one entry per station: `stnslist` (station names), `depth` (bottom depths), `TempSurfaceMod`/`TempSurfaceObs` and `TempBottomMod`/`TempBottomObs` (temperature time series, arrays of shape `(n,)`), and `CurrentSurfaceMod`/`CurrentSurfaceObs` (velocity time series, arrays of shape `(n, 2)`). Runnable versions are in the `usage_examples` folder: `example1.py` to `example6.py`, with synthetic data from `example_data.py`. Run them from that folder, e.g. `python example1.py`; each saves its plot there (`example1.png`, ...).
 
-In every example the metrics are computed first, then passed to `make_fig_axes()`. In Ex 1 to 5 it uses them to omit the diagram's outer ring (CC < 0) when no CC is negative, which leaves more room for the markersticks.
+In every example the metrics are computed first, then passed to `make_fig_axes()`. In Ex 1 to 5 it uses them to omit the diagram's outer ring (CC < 0) when no CC is negative, which leaves more room for the markersticks. In Ex 6 it uses them in the same way for the Taylor diagram's left quadrant (CC < 0).
 
 ## Ex 1: Single Group, Default Style
 
@@ -147,7 +147,7 @@ fig.savefig('example5.png', dpi=300)
 
 ## Ex 6: Taylor Diagram
 
-Same as Ex 2, but on a Taylor diagram (`multimetricdiagram.alt.taylor`). The metrics are passed to `make_fig_axes()` so it can choose one- or two-quadrant variant, and the outer radius. Two example figures: `patternonly=True`, bias set to zero, only markers with no bias sticks (`example6_patternonly.png`); then default (`patternonly=False`) so bias sticks are shown (`example6.png`). In the latter, note the stations appear in different order, by distance of stick end to star, compared to Ex 2; the ordering is by NSE here and by DIAS in Ex 2.
+Same as Ex 2, but on a Taylor diagram (`multimetricdiagram.alt.taylor`). No CC is negative, so the left quadrant is omitted. `make_fig_axes()` also uses the metrics to choose the outer radius. Two example figures: `patternonly=True`, bias set to zero, only markers with no bias sticks (`example6_patternonly.png`); then default (`patternonly=False`) so bias sticks are shown (`example6.png`). In the latter, note the stations appear in different order, by distance of stick end to star, compared to Ex 2; the ordering is by NSE here and by DIAS in Ex 2.
 
 ```python
 import multimetricdiagram as mmd
@@ -158,7 +158,7 @@ for patternonly in (True, False):
         taylor.calculate_metrics(mod, obs, patternonly=patternonly)
         for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)
     ]
-    fig, ax_polar, ax_legend = taylor.make_fig_axes(metrics=metrics, patternonly=patternonly)
+    fig, ax_polar, ax_legend = taylor.make_fig_axes(metrics, patternonly=patternonly)
     for stn, m in zip(stnslist, metrics):
         taylor.add_markerstick(ax_polar, m, label_info={'text': stn})
     legend_entry = {'label': 'Near-Surface Temperature', 'label_info': {'text': 'StnID'}}

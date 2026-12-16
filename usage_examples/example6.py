@@ -1,5 +1,6 @@
-# Ex 6: Same as Ex 2, but on a Taylor diagram (multimetricdiagram.alt.taylor). The metrics are
-# passed to make_fig_axes() so it can choose one- or two-quadrant variant, and the outer radius.
+# Ex 6: Same as Ex 2, but on a Taylor diagram (multimetricdiagram.alt.taylor). No CC is negative,
+# so the left quadrant is omitted. make_fig_axes() also uses the metrics to choose the outer
+# radius.
 # Two example figures: patternonly=True, bias set to zero, only markers with no bias sticks,
 # example6_patternonly.png; then default (patternonly=False) so bias sticks are shown,
 # example6.png. In the latter, note the stations appear in different order, by distance of stick
@@ -15,7 +16,7 @@ taylor = mmd.alt.taylor
 for patternonly in (True, False):
     metrics = [taylor.calculate_metrics(mod, obs, patternonly=patternonly)
                for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)]
-    fig, ax_polar, ax_legend = taylor.make_fig_axes(metrics=metrics, patternonly=patternonly)
+    fig, ax_polar, ax_legend = taylor.make_fig_axes(metrics, patternonly=patternonly)
     for stn, m in zip(stnslist, metrics):
         taylor.add_markerstick(ax_polar, m, label_info={'text': stn})
     legend_entry = {'label': 'Near-Surface Temperature', 'label_info': {'text': 'StnID'}}

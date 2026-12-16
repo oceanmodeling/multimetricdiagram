@@ -34,15 +34,15 @@ def _left_of_axis(p):
     return p._ha == "right" and p._cw_offset < 0 and p._rotation == 0
 
 
-@pytest.mark.parametrize("quadrants", [1, 2])
+@pytest.mark.parametrize("left_quadrant", [False, True])
 @pytest.mark.parametrize("options", [{}, UNNORMALIZED], ids=["normalized", "unnormalized"])
-def test_axes_limits_layout_and_stored_options(quadrants, options):
-    fig, ax, ax_legend = taylor.make_fig_axes(quadrants=quadrants, **options)
-    assert np.rad2deg(ax.get_xlim()) == pytest.approx((0, 90 * quadrants))
+def test_axes_limits_layout_and_stored_options(left_quadrant, options):
+    fig, ax, ax_legend = taylor.make_fig_axes([], left_quadrant=left_quadrant, **options)
+    assert np.rad2deg(ax.get_xlim()) == pytest.approx((0, 180 if left_quadrant else 90))
     star_r = options.get("osd", 1.0)
     assert ax.get_ylim() == (0, options.get("r_max", 1.5))
     assert getattr(ax, _OPTIONS_ATTR) == {
-        "quadrants": quadrants,
+        "left_quadrant": left_quadrant,
         "normalized": not options,
         "osd": options.get("osd"),
         "star_r": star_r,
@@ -61,20 +61,16 @@ def test_axes_limits_layout_and_stored_options(quadrants, options):
 
 
 def test_unknown_keyword_raises_listing_valid_names():
-    with pytest.raises(TypeError, match=r"'bogus'.*valid names: figsize_inch.*quadrants"):
-        taylor.make_fig_axes(bogus=1)
+    with pytest.raises(TypeError, match=r"'bogus'.*valid names: figsize_inch.*patternonly$"):
+        taylor.make_fig_axes([], bogus=1)
 
 
 def test_unknown_grid_info_key_raises_listing_valid_keys():
     with pytest.raises(ValueError, match=r"'bogus_lw'.*valid keys: cc_radials_lw"):
-        taylor.make_fig_axes(grid_info={"bogus_lw": 1})
+        taylor.make_fig_axes([], grid_info={"bogus_lw": 1})
 
 
 BAD_OPTIONS = {
-    "quadrants 3": ({"quadrants": 3}, r"quadrants must be None \(automatic\), 1 or 2"),
-    "quadrants True": ({"quadrants": True}, r"quadrants must be None \(automatic\), 1 or 2"),
-    "metrics not list": ({"metrics": {"CC": 0.5}}, r"metrics must be a list"),
-    "metrics no CC": ({"metrics": [{"MSD": 1.0}]}, r"metrics must be a list of .* \(with 'CC'\)"),
     "normalized str": ({"normalized": "yes"}, r"normalized must be True or False"),
     "no units": ({**UNNORMALIZED, "units": None}, r"normalized=False needs units"),
     "no osd": ({**UNNORMALIZED, "osd": None}, r"normalized=False needs osd"),
@@ -95,38 +91,17 @@ BAD_OPTIONS = {
 @pytest.mark.parametrize("options, match", list(BAD_OPTIONS.values()), ids=list(BAD_OPTIONS))
 def test_invalid_options_raise(options, match):
     with pytest.raises(ValueError, match=match):
-        taylor.make_fig_axes(**options)
-
-
-# (quadrants option, CC values of the metrics passed or None) -> quadrants drawn
-QUADRANT_CASES = {
-    "default, no metrics": (None, None, 1),
-    "default, all CC >= 0": (None, [0.9, 0.0, 0.4], 1),
-    "default, a CC < 0": (None, [0.9, -0.2], 2),
-    "override 1 with a CC < 0": (1, [0.9, -0.2], 1),
-    "override 2 with all CC >= 0": (2, [0.9, 0.5], 2),
-    "override 2, no metrics": (2, None, 2),
-}
-
-
-@pytest.mark.parametrize(
-    "quadrants, ccs, expected", list(QUADRANT_CASES.values()), ids=list(QUADRANT_CASES)
-)
-def test_quadrants_automatic_from_metrics_or_overridden(quadrants, ccs, expected):
-    metrics = None if ccs is None else [{"CC": cc, "MSDonOSD": 1.0} for cc in ccs]
-    _fig, ax, _l = taylor.make_fig_axes(quadrants=quadrants, metrics=metrics)
-    assert np.rad2deg(ax.get_xlim()[1]) == pytest.approx(90 * expected)
-    assert getattr(ax, _OPTIONS_ATTR)["quadrants"] == expected
+        taylor.make_fig_axes([], **options)
 
 
 def _families(ax):
     return {z: [ln for ln in ax.lines if ln.get_zorder() == z] for z in (1.1, 1.2, 1.3)}
 
 
-@pytest.mark.parametrize("quadrants", [1, 2])
+@pytest.mark.parametrize("left_quadrant", [False, True])
 @pytest.mark.parametrize("options", [{}, UNNORMALIZED], ids=["normalized", "unnormalized"])
-def test_three_gridline_families_with_different_linestyles(quadrants, options):
-    _fig, ax, _l = taylor.make_fig_axes(quadrants=quadrants, **options)
+def test_three_gridline_families_with_different_linestyles(left_quadrant, options):
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=left_quadrant, **options)
     star_r = options.get("osd", 1.0)
     families = _families(ax)
     styles = {z: {ln.get_linestyle() for ln in lines} for z, lines in families.items()}
@@ -137,7 +112,7 @@ def test_three_gridline_families_with_different_linestyles(quadrants, options):
         assert theta[0] == theta[1] and r[0] == 0
     cc = sorted(np.round(np.cos([ln.get_xdata()[0] for ln in families[1.1]]), 9))
     ticks = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.99]
-    assert cc == sorted(ticks + ([-t for t in ticks] if quadrants == 2 else []))
+    assert cc == sorted(ticks + ([-t for t in ticks] if left_quadrant else []))
     for ln in families[1.2]:  # constant MSD: circles about the origin
         assert np.ptp(ln.get_ydata()) == 0
     for ln in families[1.3]:  # constant RMSD: circles about the star
@@ -161,20 +136,20 @@ TICK_CASES = {
 }
 
 
-@pytest.mark.parametrize("quadrants", [1, 2])
+@pytest.mark.parametrize("left_quadrant", [False, True])
 @pytest.mark.parametrize("options, right, msd", list(TICK_CASES.values()), ids=list(TICK_CASES))
-def test_tick_labels_at_circle_crossings(quadrants, options, right, msd):
-    _fig, ax, _l = taylor.make_fig_axes(quadrants=quadrants, **options)
+def test_tick_labels_at_circle_crossings(left_quadrant, options, right, msd):
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=left_quadrant, **options)
     star_r = options.get("osd", 1.0)
     on_right = _patches(ax, lambda p: _below_axis(p) and p._theta == 0)
     assert [(t, r) for t, _theta, r in on_right if t is not None] == right
     for text, _theta, x in on_right:
         if text is not None:  # on the star circle of radius text, crossing on either side
             assert abs(x - star_r) == pytest.approx(float(text))
-    if quadrants == 1:
-        on_msd = _patches(ax, lambda p: _left_of_axis(p) and p._theta == np.pi / 2)
-    else:
+    if left_quadrant:
         on_msd = _patches(ax, lambda p: _below_axis(p) and p._theta == np.pi)
+    else:
+        on_msd = _patches(ax, lambda p: _left_of_axis(p) and p._theta == np.pi / 2)
     assert [(t, r) for t, _theta, r in on_msd if t is not None] == msd
     radii = {round(float(ln.get_ydata()[0]), 9) for ln in _families(ax)[1.2]}
     for text, _theta, r in on_msd:
@@ -208,11 +183,11 @@ AXIS_TITLES = {
 }
 
 
-@pytest.mark.parametrize("quadrants", [1, 2])
+@pytest.mark.parametrize("left_quadrant", [False, True])
 @pytest.mark.parametrize("normalized", [True, False])
-def test_axis_texts_exact(quadrants, normalized):
+def test_axis_texts_exact(left_quadrant, normalized):
     options = {} if normalized else UNNORMALIZED
-    _fig, ax, _l = taylor.make_fig_axes(quadrants=quadrants, **options)
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=left_quadrant, **options)
     for text in (*AXIS_TITLES[normalized], "CC (marker)"):
         assert len(_text_patches(ax, text)) == 1, text
     for old in (
@@ -226,7 +201,7 @@ def test_axis_texts_exact(quadrants, normalized):
 
 @pytest.mark.parametrize("options", [{}, UNNORMALIZED], ids=["normalized", "unnormalized"])
 def test_star_at_reference_point(options):
-    _fig, ax, _l = taylor.make_fig_axes(**options)
+    _fig, ax, _l = taylor.make_fig_axes([], left_quadrant=False, **options)
     stars = [ln for ln in ax.lines if ln.get_marker() == "*"]
     assert len(stars) == 1
     assert tuple(stars[0].get_xydata()[0]) == (0, options.get("osd", 1.0))
@@ -254,7 +229,7 @@ def _msd_metrics(msds, osd=1.0):
     ids=["1.2", "1.58", "3.2", "4.3", "at-1.5", "at-2.0"],
 )
 def test_automatic_r_max_normalized(msds, expected):
-    _fig, ax, _l = taylor.make_fig_axes(metrics=_msd_metrics(msds))
+    _fig, ax, _l = taylor.make_fig_axes(_msd_metrics(msds))
     r_max = ax.get_ylim()[1]
     assert r_max == expected
     assert np.isclose(_radius_ticks(r_max), r_max).any()  # the outer arc is labeled
@@ -263,7 +238,7 @@ def test_automatic_r_max_normalized(msds, expected):
 @pytest.mark.parametrize("msds, osd", [([1.0, 4.2], 2.0), ([0.1, 0.3], 0.25), ([30.0], 7.0)])
 def test_automatic_r_max_unnormalized_is_a_labeled_tick(msds, osd):
     _fig, ax, _l = taylor.make_fig_axes(
-        normalized=False, units="u", osd=osd, metrics=_msd_metrics(msds, osd)
+        _msd_metrics(msds, osd), normalized=False, units="u", osd=osd
     )
     r_max = ax.get_ylim()[1]
     assert r_max >= 1.5 * osd and r_max >= 1.05 * max(msds)
@@ -274,12 +249,12 @@ def test_automatic_r_max_unnormalized_is_a_labeled_tick(msds, osd):
 @pytest.mark.parametrize("options", [{}, UNNORMALIZED], ids=["normalized", "unnormalized"])
 def test_explicit_r_max_wins_over_metrics(options):
     r_max = options.get("r_max", 1.5) * 2
-    _fig, ax, _l = taylor.make_fig_axes(**{**options, "r_max": r_max}, metrics=_msd_metrics([0.5]))
+    _fig, ax, _l = taylor.make_fig_axes(_msd_metrics([0.5]), **{**options, "r_max": r_max})
     assert ax.get_ylim()[1] == r_max
 
 
 def test_unnormalized_without_r_max_or_metrics_raises():
-    with pytest.raises(ValueError, match=r"needs r_max \(or metrics=, to choose it\)"):
-        taylor.make_fig_axes(normalized=False, units="u", osd=2.0)
+    with pytest.raises(ValueError, match=r"needs r_max \(or non-empty metrics, to choose it\)"):
+        taylor.make_fig_axes([], normalized=False, units="u", osd=2.0)
     with pytest.raises(ValueError, match=r"with 'MSD'\) to choose r_max"):
-        taylor.make_fig_axes(normalized=False, units="u", osd=2.0, metrics=[{"CC": 0.5}])
+        taylor.make_fig_axes([{"CC": 0.5}], normalized=False, units="u", osd=2.0)
