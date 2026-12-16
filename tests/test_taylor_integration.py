@@ -9,6 +9,7 @@ NAMES = [
     "calculate_metrics",
     "make_fig_axes",
     "add_markerstick",
+    "add_markersticks",
     "adjust_markerstick_labels",
     "add_labeledmarker_legend",
     "text_polar",
@@ -22,7 +23,7 @@ def test_reachable_from_top_level_import():
     assert not any(name.startswith(("alt", "taylor")) for name in mmd.__all__)
 
 
-@pytest.mark.parametrize("name", NAMES[3:])
+@pytest.mark.parametrize("name", NAMES[4:])
 def test_reexports_are_the_top_level_functions(name):
     assert getattr(mmd.alt.taylor, name) is getattr(mmd, name)
 

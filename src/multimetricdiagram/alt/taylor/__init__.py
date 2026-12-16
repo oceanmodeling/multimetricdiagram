@@ -15,6 +15,8 @@ Functions
         Figure with the diagram's polar axes and an empty legend axes above it
     add_markerstick()
         Add a markerstick (marker, stick, optional labels) for one metrics dict
+    add_markersticks()
+        Add multiple markersticks, optionally colored by a variable with a colorbar
     adjust_markerstick_labels(), add_labeledmarker_legend(), text_polar()
         The top-level functions themselves
 
@@ -50,13 +52,14 @@ from ..._text import text_polar
 from ...labels import adjust_markerstick_labels
 from ...legend import add_labeledmarker_legend
 from .axes import make_fig_axes
-from .markerstick import add_markerstick
+from .markerstick import add_markerstick, add_markersticks
 from .metrics import calculate_metrics
 
 __all__ = [  # noqa: RUF022 (kept in workflow order)
     "calculate_metrics",
     "make_fig_axes",
     "add_markerstick",
+    "add_markersticks",
     "adjust_markerstick_labels",
     "add_labeledmarker_legend",
     "text_polar",

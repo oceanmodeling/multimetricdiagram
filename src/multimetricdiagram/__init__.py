@@ -14,6 +14,8 @@ Main functions
         Generate figure, main polar axes, legend container axes above
     add_markerstick()
         Add markerstick to polar axes, metrics for a model-observation pair
+    add_markersticks()
+        Add multiple markersticks, optionally colored by a variable with a colorbar
     adjust_markerstick_labels()
         Reposition markerstick labels to minimize overlap
     add_labeledmarker_legend()
@@ -33,7 +35,7 @@ from ._text import text_polar
 from .axes import make_fig_axes
 from .labels import adjust_markerstick_labels
 from .legend import add_labeledmarker_legend
-from .markerstick import add_markerstick
+from .markerstick import add_markerstick, add_markersticks
 from .metrics import calculate_metrics
 
 __version__ = _version("multimetricdiagram")
@@ -42,6 +44,7 @@ __all__ = [  # noqa: RUF022 (kept in workflow order)
     "calculate_metrics",
     "make_fig_axes",
     "add_markerstick",
+    "add_markersticks",
     "adjust_markerstick_labels",
     "add_labeledmarker_legend",
     "text_polar",

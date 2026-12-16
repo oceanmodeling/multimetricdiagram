@@ -1,22 +1,23 @@
 """Taylor diagram figure and axes: make_fig_axes()."""
 
-from numbers import Real
 from typing import Any
 
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.font_manager import FontProperties
 from matplotlib.textpath import TextPath
-from matplotlib.ticker import MaxNLocator
 
+from ..._geometry import check_patternonly_metrics as _check_patternonly_metrics
+from ..._geometry import nice_radius_ticks as _radius_ticks
+from ..._geometry import resolve_left_quadrant as _left_quadrant
+from ..._geometry import resolve_taylor_scale as _check_options
 from ..._text import text_polar
 from ...axes import _check_axes_sizes
 from ...labels import _OBSTACLE_GID
-from ...markerstick import _RING_TOL
+from ...markerstick import _FONTSIZE_ATTR
 
 _OPTIONS_ATTR = '_mmd_taylor_options'  # on ax_polar, read by add_markerstick()
 _CC_TICKS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.99)
-_TICK_LOCATOR = MaxNLocator(nbins=6, steps=[1, 2, 2.5, 5, 10])  # round MSD/OSD radii
 _LABEL_GAP = 0.4  # fontsize fractions, from an axis or the arc to its tick labels
 _TITLE_GAP = 0.6  # fontsize fractions, from tick labels to their title
 _TITLES_GAP = 2.0  # fontsize fractions, between the two titles with the left quadrant
@@ -243,6 +244,7 @@ def make_fig_axes(
             "patternonly": bool(patternonly),
         },
     )
+    setattr(ax_polar, _FONTSIZE_ATTR, fontsize)
 
     pos = (
         margins_t_b_l_r_inch[2] / fig_w,
@@ -287,98 +289,6 @@ def make_fig_axes(
     if return_artists:
         return fig, ax_polar, ax_legend, artists
     return fig, ax_polar, ax_legend
-
-
-def _left_quadrant(left_quadrant, metrics):
-    """Whether to draw the left quadrant: left_quadrant as given (True or False), or for None, True
-    if metrics is empty or any dict has CC < 0 (by more than rounding), else False; after checking
-    both (see make_fig_axes() Raises)."""
-    if not isinstance(metrics, (list, tuple)) or any(
-        not isinstance(m, dict) or 'CC' not in m for m in metrics
-    ):
-        raise ValueError(
-            "metrics must be a list or tuple of calculate_metrics() dicts (with 'CC'); "
-            "use [] for a blank diagram"
-        )
-    if left_quadrant is None:
-        return not metrics or any(m['CC'] < -_RING_TOL for m in metrics)
-    # check the type, not the value: 1 == True and 0 == False
-    if not isinstance(left_quadrant, (bool, np.bool_)):
-        raise ValueError(  # noqa: TRY004 (ValueError is documented and tested)
-            f"left_quadrant must be None (automatic), True or False, got {left_quadrant!r}"
-        )
-    return bool(left_quadrant)
-
-
-def _check_patternonly_metrics(metrics):
-    """For patternonly=True: every metrics dict must have zero bias (MB/OSD = 0, or MB = 0)."""
-    biased = [i for i, m in enumerate(metrics) if m.get('MBonOSD', m.get('MB', 0)) != 0]
-    if biased:
-        raise ValueError(
-            f"patternonly=True needs zero-bias metrics, but metrics[{biased[0]}] has MB != 0; "
-            "compute them with calculate_metrics(..., patternonly=True)"
-        )
-
-
-def _check_options(normalized, units, osd, r_max, metrics):
-    """(star radius, r_max) after checking the make_fig_axes() options; see its Raises."""
-    if not isinstance(normalized, (bool, np.bool_)):
-        raise ValueError(  # noqa: TRY004 (ValueError is documented and tested)
-            f"normalized must be True or False, got {normalized!r}"
-        )
-    if normalized:
-        given = [name for name, value in (("units", units), ("osd", osd)) if value is not None]
-        if given:
-            raise ValueError(
-                f"{' and '.join(given)} apply only with normalized=False "
-                "(normalized radii are in units of OSD)"
-            )
-        star_r = 1.0
-    else:
-        missing = [name for name, value in (("units", units), ("osd", osd)) if value is None]
-        if r_max is None and not metrics:
-            missing.append("r_max (or non-empty metrics, to choose it)")
-        if missing:
-            raise ValueError(f"normalized=False needs {', '.join(missing)}")
-        if not isinstance(units, str):
-            raise ValueError(f"units must be a str, got {units!r}")
-        _check_positive("osd", osd)
-        star_r = float(osd)
-    if r_max is None:
-        r_max = _auto_r_max(metrics, normalized, star_r) if metrics else 1.5
-    _check_positive("r_max", r_max)
-    if not r_max > star_r:
-        raise ValueError(f"r_max={r_max!r} must be beyond the star (radius {star_r!r})")
-    return star_r, float(r_max)
-
-
-def _check_positive(name, value):
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, Real)
-        or not np.isfinite(value)
-        or value <= 0
-    ):
-        raise ValueError(f"{name} must be a finite number > 0, got {value!r}")
-
-
-def _auto_r_max(metrics, normalized, star_r):
-    """r_max for metrics: the first round MSD tick (as _radius_ticks()) at or above
-    max(1.5 x the star radius, 1.05 x the largest marker radius, MSD/OSD or MSD)."""
-    key = 'MSDonOSD' if normalized else 'MSD'
-    if not all(key in m for m in metrics):
-        raise ValueError(
-            f"metrics must be calculate_metrics() dicts (with {key!r}) to choose r_max"
-        )
-    target = max(1.5 * star_r, 1.05 * max(m[key] for m in metrics))
-    ticks = _TICK_LOCATOR.tick_values(0, target)
-    return float(f"{ticks[ticks >= target * (1 - 1e-9)].min():.12g}")  # rounded: a tick itself
-
-
-def _radius_ticks(r_max):
-    """Evenly spaced round radii from 0 to r_max, for the MSD/OSD circles and labels."""
-    ticks = _TICK_LOCATOR.tick_values(0, r_max)
-    return ticks[(ticks >= 0) & (ticks <= r_max * (1 + 1e-9))]
 
 
 def _rmsd_radii(step, left_quadrant, star_r, r_max):

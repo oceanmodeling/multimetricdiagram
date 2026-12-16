@@ -3,7 +3,7 @@
 !!! tip "DPI"
     Save figures at `dpi=300` or more for clear images (the layout does not depend on `dpi`; matplotlib's default is 100 dpi).
 
-The examples use these lists, one entry per station: `stnslist` (station names), `depth` (bottom depths), `TempSurfaceMod`/`TempSurfaceObs` and `TempBottomMod`/`TempBottomObs` (temperature time series, arrays of shape `(n,)`), and `CurrentSurfaceMod`/`CurrentSurfaceObs` (velocity time series, arrays of shape `(n, 2)`). Runnable versions are in the `usage_examples` folder: `example1.py` to `example6.py`, with synthetic data from `example_data.py`. Run them from that folder, e.g. `python example1.py`; each saves its plot there (`example1.png`, ...).
+The examples use these lists, one entry per station: `stnslist` (station names), `depth` (bottom depths), `TempSurfaceMod`/`TempSurfaceObs` and `TempBottomMod`/`TempBottomObs` (temperature time series, arrays of shape `(n,)`), and `CurrentSurfaceMod`/`CurrentSurfaceObs` (velocity time series, arrays of shape `(n, 2)`). Runnable versions are in the `usage_examples` folder: `example1.py` to `example7.py`, with synthetic data from `example_data.py`. Run them from that folder, e.g. `python example1.py`; each saves its plot there (`example1.png`, ...).
 
 In every example the metrics are computed first, then passed to `make_fig_axes()`. In Ex 1 to 5 it uses them to omit the diagram's outer ring (CC < 0) when no CC is negative, which leaves more room for the markersticks. In Ex 6 it uses them in the same way for the Taylor diagram's left quadrant (CC < 0).
 
@@ -165,3 +165,59 @@ for patternonly in (True, False):
 **`patternonly=False`** (default, with bias sticks):
 
 ![Example 6 (patternonly=False): Taylor diagram with bias sticks](assets/example6.png)
+
+## Ex 7: Color Markersticks by an Additional Variable
+
+Color markersticks by an additional variable (here, station bottom depth) using `add_markersticks()` with `color_by`, a shared colormap (`cmap='turbo'`, `vmin`, `vmax`), and a horizontal colorbar across two groups (near-surface circles, near-bottom squares). Legend entries use neutral dark gray so marker shape encodes group and color encodes depth.
+
+```python
+import multimetricdiagram as mmd
+
+surface = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)]
+bottom = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempBottomMod, TempBottomObs)]
+fig, ax_polar, ax_legend = mmd.make_fig_axes(surface + bottom)
+
+vmin, vmax = min(depth), max(depth)
+res_surf = mmd.add_markersticks(
+    ax_polar,
+    surface,
+    label_info=stnslist,
+    markerstick_style={'marker': 'o', 'alpha': 0.85},
+    color_by=depth,
+    color_label='Depth [m]',
+    cmap='turbo',
+    vmin=vmin,
+    vmax=vmax,
+)
+res_bot = mmd.add_markersticks(
+    ax_polar,
+    bottom,
+    label_info=stnslist,
+    markerstick_style={'marker': 's', 'alpha': 0.85},
+    color_by=depth,
+    cmap='turbo',
+    vmin=vmin,
+    vmax=vmax,
+    colorbar=False,
+)
+mmd.adjust_markerstick_labels(ax_polar, [res_surf, res_bot])
+mmd.add_labeledmarker_legend(
+    ax_legend,
+    [
+        {
+            'label': 'Near-Surface Temperature',
+            'markerstick_style': {'marker': 'o', 'color': '0.3'},
+            'label_info': {'text': 'StnID'},
+        },
+        {
+            'label': 'Near-Bottom Temperature',
+            'markerstick_style': {'marker': 's', 'color': '0.3'},
+            'label_info': {'text': 'StnID'},
+        },
+    ],
+    loc='center',
+)
+fig.savefig('example7.png', dpi=300)
+```
+
+![Example 7: Markersticks colored by station bottom depth with a shared colorbar](assets/example7.png)

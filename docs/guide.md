@@ -13,6 +13,9 @@ Main functions (`import multimetricdiagram as mmd`):
 `add_markerstick()`
 : Add markerstick to polar axes, metrics for a model-observation pair
 
+`add_markersticks()`
+: Add multiple markersticks at once, optionally colored by a variable with a colorbar
+
 `adjust_markerstick_labels()`
 : Reposition markerstick labels to minimize overlap
 
@@ -53,6 +56,8 @@ The `**overrides` are settings that replace the defaults: `figsize_inch`, `margi
 ### Grayscale Background & Markerstick Colors
 
 Background elements of the plot are all in black/white or grayscale, including the main polar axes with shading to indicate MSD/OSD values and white contours to indicate CC values, and the MSD/OSD grayscale bar key at the bottom below the polar axes. This is intentional, such that the markersticks that indicate model-observation comparisons can be colored so they are more easily distinguished against the background. Using black or gray markersticks is possible but not recommended.
+
+To color a group of markersticks by a metric key (e.g. `color_by='DIAS'`) or an additional numeric variable (e.g. station depth), use `add_markersticks()` with `color_by`, `color_label`, `cmap`, `vmin`, `vmax` (or `norm`). A horizontal colorbar is placed automatically below the `MSD/OSD` grayscale bar (or below the horizontal axis titles on a Taylor diagram), and can be customized via `cax` and `colorbar_kwargs`, or suppressed on subsequent groups sharing the same scale with `colorbar=False` (see [Ex 7](examples.md#ex-7-color-markersticks-by-an-additional-variable)).
 
 ### Figure Sizing, Layout & DPI
 
