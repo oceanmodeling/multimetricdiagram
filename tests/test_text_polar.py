@@ -136,7 +136,7 @@ def _ink_extents_pt(patch, anchor, rotation=0.0):
 
 @pytest.fixture
 def diagram_ax():
-    _fig, ax, _legend_ax = mmd.make_fig_axes()
+    _fig, ax, _legend_ax = mmd.make_fig_axes([])
     return ax
 
 

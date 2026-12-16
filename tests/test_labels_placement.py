@@ -1,3 +1,5 @@
+from functools import partial
+
 import numpy as np
 import pytest
 from matplotlib.transforms import Affine2D
@@ -114,7 +116,7 @@ def test_no_moved_label_overlaps_a_marker_or_stick_in_a_tight_cluster(diagram):
         _fig, ax, _l = taylor.make_fig_axes()
         results, labels, moved = _adjust(ax, taylor.add_markerstick, CLUSTER_TAYLOR)
     else:
-        _fig, ax, _l = mmd.make_fig_axes()
+        _fig, ax, _l = mmd.make_fig_axes([])
         results, labels, moved = _adjust(ax, mmd.add_markerstick, CLUSTER_MMD)
     assert sum(moved) >= 4
     assert not [lab._text for lab in labels if _overlaps_marker_or_stick(ax, results, lab)]
@@ -142,7 +144,7 @@ def test_taylor_labels_end_inside_the_sector(quadrants):
 
 
 def test_mmd_labels_end_inside_the_sector():
-    _fig, ax, _l = mmd.make_fig_axes()
+    _fig, ax, _l = mmd.make_fig_axes([])
     obs = np.arange(20.0)
     on_arc = mmd.calculate_metrics(-obs + 0.01 * np.sin(obs), obs)  # CC ~ -1: r ~ sqrt(2)
     specs = [
@@ -196,7 +198,7 @@ STICK_IN_THE_WAY = {
         ],
     ),
     "mmd": (
-        mmd.make_fig_axes,
+        partial(mmd.make_fig_axes, []),
         mmd.add_markerstick,
         [
             (_mmd_at(60, 0.5), {"text": "Label A", "position": None}, None),
@@ -299,7 +301,7 @@ OWN_MARGIN_CASES = {
         [(_taylor_metrics(0.8, 0.9, 0.2), {"text": "Label A", "position": None}, None)],
     ),
     "mmd alone": (
-        mmd.make_fig_axes,
+        partial(mmd.make_fig_axes, []),
         mmd.add_markerstick,
         [(_mmd_at(60, 0.5, 0.15), {"text": "Label A", "position": None}, None)],
     ),
@@ -390,7 +392,7 @@ def test_leader_keeps_clear_of_its_own_stick():
     def place(rule):
         with pytest.MonkeyPatch.context() as mp:
             margins = _capture_margin(mp)
-            _fig, ax, _l = mmd.make_fig_axes()
+            _fig, ax, _l = mmd.make_fig_axes([])
             result = mmd.add_markerstick(
                 ax, _mmd_at(90, 0.4, 0.2), label_info={"text": "Label A", "position": None}
             )  # on its marker, so it moves; the stick runs right

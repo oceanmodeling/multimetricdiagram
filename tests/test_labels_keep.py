@@ -65,7 +65,7 @@ def _adjust(ax, specs, add=mmd.add_markerstick):
 
 
 def test_isolated_label_stays_without_leader():
-    _fig, ax, _l = mmd.make_fig_axes()
+    _fig, ax, _l = mmd.make_fig_axes([])
     results, moved = _adjust(ax, [(_mmd_at(60, 0.6), {"text": "Label"}, None)])
     assert moved == [False] and not _leaders(ax)
     assert results[0][2][0]._offset_inches == (0.0, 0.0)
@@ -88,7 +88,7 @@ FACING = [
 
 @pytest.mark.parametrize("order", [(0, 1), (1, 0)], ids=["inner-label-first", "outer-first"])
 def test_of_two_labels_overlapping_only_each_other_the_first_stays(order):
-    _fig, ax, _l = mmd.make_fig_axes()
+    _fig, ax, _l = mmd.make_fig_axes([])
     _results, moved = _adjust(ax, [FACING[i] for i in order])
     assert moved == [False, True]
     assert len(_leaders(ax)) == 1
@@ -111,13 +111,13 @@ OVERLAPS = {
 
 @pytest.mark.parametrize("specs", list(OVERLAPS.values()), ids=list(OVERLAPS))
 def test_label_overlapping_something_moves(specs):
-    _fig, ax, _l = mmd.make_fig_axes()
+    _fig, ax, _l = mmd.make_fig_axes([])
     _results, moved = _adjust(ax, specs)
     assert moved[0]
 
 
 def test_repeat_call_gives_identical_result():
-    _fig, ax, _l = mmd.make_fig_axes()
+    _fig, ax, _l = mmd.make_fig_axes([])
     specs = FACING + OVERLAPS["another stick"] + OVERLAPS["the star"]
     results, _moved = _adjust(ax, specs)
     first = (_extents(results), [ln.get_xydata().copy() for ln in _leaders(ax)])
@@ -137,7 +137,7 @@ def _add(ax, specs, add=mmd.add_markerstick):
 
 
 def test_returns_empty_list_when_nothing_moves():
-    _fig, ax, _l = mmd.make_fig_axes()
+    _fig, ax, _l = mmd.make_fig_axes([])
     specs = [(_mmd_at(60, 0.6), {"text": "A"}, None), (_mmd_at(150, 0.5), {"text": "B"}, None)]
     assert mmd.adjust_markerstick_labels(ax, _add(ax, specs)) == []
     assert not _leaders(ax)
@@ -149,7 +149,7 @@ def test_returns_empty_list_when_nothing_moves():
     ids=["one-of-two-moves", "all-four-move"],
 )
 def test_returns_the_moved_labels_with_their_leader_lines(specs, n_moved):
-    _fig, ax, _l = mmd.make_fig_axes()
+    _fig, ax, _l = mmd.make_fig_axes([])
     results = _add(ax, specs)
     ax.figure.draw_without_rendering()
     before = _extents(results)

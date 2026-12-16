@@ -309,7 +309,7 @@ def _mirrored_if(theta_deg, msd, osd):
 MSD_OSD = pytest.mark.parametrize("msd, osd", [(2.0, 1.0), (1.0, 2.0)], ids=["MSD>OSD", "MSD<OSD"])
 R_BELOW = 1 - 1e-16  # 0.9999999999999999, the float just below 1
 R_ABOVE = float(np.nextafter(1.0, 2.0))  # 1 + 2.2e-16 (1 + 1e-16 rounds to exactly 1.0)
-# (CC, URMSD/SDQ): each sign combination rounding can give near the CC = 0 ring; VS = 0.8
+# (CC, URMSD/SDQ): each sign combination rounding can give near r = 1 (CC = 0); VS = 0.8
 NEAR_RING = {
     "CC>0 r<1": (1e-17, R_BELOW),
     "CC<0 r>1": (-1e-17, R_ABOVE),
@@ -355,7 +355,7 @@ def test_skip_unless_sign_combination_skips_rather_than_fails():
     ids=["CC<0 r<1", "CC=0 r<1", "CC>0 r>1"],
 )
 def test_non_finite_theta_raises(polar_ax, cc, r):
-    # outside the ring tolerance, yet within the identity check's np.isclose tolerance
+    # outside the r = 1 tolerance, yet within the identity check's np.isclose tolerance
     with pytest.raises(ValueError, match="marker angle is not finite"):
         mmd.add_markerstick(polar_ax, _metrics_at(r, cc, 2.0, 1.0))
     assert not polar_ax.lines and not polar_ax.collections  # nothing drawn

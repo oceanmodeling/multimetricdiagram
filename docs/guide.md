@@ -27,7 +27,19 @@ The `text_polar()` helper function (see [Helper Functions](#helper-functions) be
 
 ### Customizing `make_fig_axes()`
 
-`make_fig_axes(**overrides)` accepts settings that replace its defaults: `figsize_inch`, `margins_t_b_l_r_inch`, `vgap_legend_rel_polar_inch`, `fontsize`, and the dicts `grid_info` and `vdcc_info` (e.g. line widths of gridlines and CC contours). See its docstring in the [API Reference](reference/python-api.md) for the valid keys; an unknown name raises an error that lists them. With `return_artists=True` it also returns a dict of the background artists, for fine-tuning (see [Notes About the Code](#notes-about-the-code)).
+`make_fig_axes(metrics, *, outer_ring=None, return_artists=False, **overrides)` requires `metrics`, a list or tuple of `calculate_metrics()` dicts (`[]` for a blank diagram).
+
+**Outer ring.** The diagram has two parts: an **inner sector** (URMSD/SDQ ≤ 1), where CC ≥ 0, and an **outer ring** around it (1 < URMSD/SDQ ≤ √2), where CC < 0. The outer ring is only useful when at least one model-observation pair is anti-correlated (CC < 0). When it is omitted, the inner sector is drawn larger to fill the same page width, so the result is not a crop of the full diagram: the whole background is rescaled to the page.
+
+The `outer_ring` argument controls this choice:
+
+- `outer_ring=None` (default, automatic): draw the outer ring if `metrics` is empty or any dict in it has CC < 0. A CC that is negative only by rounding (≥ -1e-12) counts as 0 and does not add the ring.
+- `outer_ring=True`: always draw it, whatever `metrics` contains.
+- `outer_ring=False`: never draw it. `make_fig_axes()` itself does not reject a CC < 0 metric, but `add_markerstick()` raises an error if one is added to a diagram without the outer ring.
+
+Pass the metrics for every markerstick you plan to add, so the automatic choice sees them all; if more may come later, use `outer_ring=True`. Without the outer ring, `r = 1` is both the outer boundary and the CC = 0 contour. Sticks are not clipped there: a long one can pass `r = 1` and cross the markerstick keys or the page edge; saving with `bbox_inches='tight'` keeps all of it.
+
+The `**overrides` are settings that replace the defaults: `figsize_inch`, `margins_t_b_l_r_inch`, `vgap_legend_rel_polar_inch`, `fontsize`, and the dicts `grid_info` and `vdcc_info` (e.g. line widths of gridlines and CC contours). See its docstring in the [API Reference](reference/python-api.md) for the valid keys; an unknown name raises an error that lists them. With `return_artists=True` it also returns a dict of the background artists, for fine-tuning (see [Notes About the Code](#notes-about-the-code)).
 
 ## Notes About the Code
 
@@ -44,7 +56,7 @@ Background elements of the plot are all in black/white or grayscale, including t
 
 The plot layout, spacing of graphical elements, and default fontsizes are tailored to work well for the default figure size of a full 8.5×11 inch page (US standard), with 1" margins at top and bottom and 0.5" left and right margins. In order to allow for multiple model-observation pairs to be presented on the diagram such that all remain legible, the plot elements nearly always will require most of the full page, to allow the polar axes to be sufficiently large. Changing the figure size, for example making it smaller by ~50% such that more than one multimetric diagram could be arranged on a single page, may yield legible results for simple cases with few model-observation pairs; however if attempting this be aware that it will mean some background elements are less legible and/or overlap, and will require some potentially extensive fine-tuning.
 
-The first tools for that are `make_fig_axes()`'s settings (`fontsize`, `margins_t_b_l_r_inch`, `grid_info`, `vdcc_info`). `make_fig_axes(return_artists=True)` also returns a dict of the background artists, grouped by kind (e.g. `'circular_gridlines'`, `'shading'`, `'cc_contours'`, `'markerstick_keys'`, `'grayscale_bar_ax'`; see its docstring for all keys), so they can be restyled or removed. `add_markerstick()`, `add_labeledmarker_legend()` and `text_polar()` return the artists they draw (`add_markerstick()` as a named tuple, `MarkerStick(marker, stick, labels)`, which unpacks like a 3-tuple), and `adjust_markerstick_labels()` returns the labels it moved, each with its leader line.
+The first tools for that are `make_fig_axes()`'s settings (`fontsize`, `margins_t_b_l_r_inch`, `grid_info`, `vdcc_info`). `make_fig_axes(metrics, return_artists=True)` also returns a dict of the background artists, grouped by kind (e.g. `'circular_gridlines'`, `'shading'`, `'cc_contours'`, `'markerstick_keys'`, `'grayscale_bar_ax'`; see its docstring for all keys), so they can be restyled or removed. `add_markerstick()`, `add_labeledmarker_legend()` and `text_polar()` return the artists they draw (`add_markerstick()` as a named tuple, `MarkerStick(marker, stick, labels)`, which unpacks like a 3-tuple), and `adjust_markerstick_labels()` returns the labels it moved, each with its leader line.
 
 The layout does not depend on `dpi`. `plt.savefig()` without `dpi` uses matplotlib's default resolution (100 dpi: an 850×1100-pixel PNG at the default page size); pass `dpi=300` or more for clear images, as the usage examples do.
 
@@ -83,6 +95,7 @@ Grouped by module; see [Package Layout](#package-layout).
 - **`metrics.py`**
     - `_check_spread()` — Check that SDQ can be computed (no underflow or overflow); used by `calculate_metrics`.
 - **`axes.py`**
+    - `_outer_ring()`, `_radius_scale()` — Check `metrics` and `outer_ring` and choose whether to draw the outer ring; adjust radii for that choice, so background elements keep their place on the page; used by `make_fig_axes`.
     - `_check_axes_sizes()`, `_vd()`, `_cc()`, `_fmt_tick_k()` — Axes-size check, |VD| and CC at diagram positions, grayscale bar tick labels; used by `make_fig_axes`.
     - `_draw_polar_grid_and_reference_lines()`, `_draw_sector_text_and_cc_caption()`, `_draw_vd_shading_and_cc_contours()`, `_draw_markerstick_keys()`, `_draw_msdosd_grayscale_bar()` — Draw the diagram's background elements and MSD/OSD grayscale bar; used by `make_fig_axes`.
 - **`markerstick.py`**

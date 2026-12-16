@@ -87,7 +87,7 @@ def _overlaps(label, bbox):
 
 
 def test_mmd_label_of_marker_at_star_avoids_star():
-    _fig, ax, _l = mmd.make_fig_axes()
+    _fig, ax, _l = mmd.make_fig_axes([])
     m = mmd.calculate_metrics(np.arange(10.0) + 0.1, np.arange(10.0))  # URMSD = 0
     assert m["URMSDonSDQ"] == pytest.approx(0, abs=1e-12)
     labels = _adjusted_labels(ax, mmd.add_markerstick, [m], "A label", {"markersize": 4})
@@ -95,7 +95,7 @@ def test_mmd_label_of_marker_at_star_avoids_star():
 
 
 def test_mmd_labels_avoid_r_tick_labels_and_sector_text():
-    _fig, ax, _l = mmd.make_fig_axes()
+    _fig, ax, _l = mmd.make_fig_axes([])
     metrics = [_mmd_at(theta, r) for theta, r in ((2, 0.55), (6, 0.75), (-10, 0.35))]
     labels = _adjusted_labels(ax, mmd.add_markerstick, metrics, "Label")
     ticks = [t.get_window_extent() for t in ax.yaxis.get_ticklabels() if t.get_text()]

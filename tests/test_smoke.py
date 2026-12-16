@@ -13,13 +13,16 @@ def test_public_api():
 
 def test_full_diagram_renders(tmp_path):
     rng = np.random.default_rng(1)
-    fig, ax_polar, ax_legend = mmd.make_fig_axes()
-    results = []
+    metrics = []
     for i in range(4):
         obs = rng.normal(10.0, 2.0, 100)
         mod = obs + rng.normal(0.3 * i, 1.0 + 0.2 * i, 100)
-        metrics = mmd.calculate_metrics(mod, obs)
-        results.append(mmd.add_markerstick(ax_polar, metrics, label_info={"text": f"S{i}"}))
+        metrics.append(mmd.calculate_metrics(mod, obs))
+    fig, ax_polar, ax_legend = mmd.make_fig_axes(metrics)
+    results = [
+        mmd.add_markerstick(ax_polar, m, label_info={"text": f"S{i}"})
+        for i, m in enumerate(metrics)
+    ]
     mmd.adjust_markerstick_labels(ax_polar, results)
     mmd.add_labeledmarker_legend(
         ax_legend, [{"label": "Test group", "label_info": {"text": "StnID"}}]
