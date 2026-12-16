@@ -50,6 +50,10 @@ The Taylor diagram's `make_fig_axes()` (`multimetricdiagram.alt.taylor`) works t
 
 The `**overrides` are settings that replace the defaults: `figsize_inch`, `margins_t_b_l_r_inch`, `vgap_legend_rel_polar_inch`, `fontsize`, and the dicts `grid_info` and `vdcc_info` (e.g. line widths of gridlines and CC contours). See its docstring in the [API Reference](reference/python-api.md) for the valid keys; an unknown name raises an error that lists them. With `return_artists=True` it also returns a dict of the background artists, for fine-tuning (see [Notes About the Code](#notes-about-the-code)).
 
+### Interactive Bokeh Backend
+
+An optional interactive backend is available under `multimetricdiagram.bokeh` (with Taylor diagrams under `multimetricdiagram.bokeh.alt.taylor`) when installed with `pip install multimetricdiagram[bokeh]`. It shares the same underlying geometry, validation, `outer_ring` / `left_quadrant` rules, `markerstick_style` naming, built-in colormaps (`'brightovergray'` default, `'brightovergray_colorblindfriendlier'`, plus Bokeh/Matplotlib/optional `colorcet` palettes), `color_steps`, and `color_by` concepts as the Matplotlib API, while providing zoom/pan, hover tooltips for all metrics, click-to-hide group legends, and standalone HTML export via `save()`.
+
 ## Notes About the Code
 
 ### Input Data Conditioning
@@ -94,6 +98,7 @@ src/multimetricdiagram/
     _text.py         text_polar() (helper; also public)
     _defaults.py     shared default style values
     alt/             other material, including Taylor diagrams (multimetricdiagram.alt.taylor)
+    bokeh/           optional interactive Bokeh backend (mmd.bokeh, mmd.bokeh.alt.taylor)
 ```
 
 Outside `src/`, `usage_examples/` holds the runnable usage examples and `docs/` the documentation source and figures; neither is installed with the package.
