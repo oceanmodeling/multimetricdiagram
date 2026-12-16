@@ -75,7 +75,7 @@ def make_fig_axes(
             dicts grid_info and vdcc_info, whose keys are merged into grid_info_defaults and
             vdcc_info_defaults. E.g. grid_info 'unitcircle_lw' sets the white r = 1 circle;
             vdcc_info 'cc_lw' the CC contours and 'cc098_lw' (default 1.5) the dotted CC = 0.98
-            contour. Without the outer ring, the 'unitcircle_*' and 'cc_neg*' keys have no
+            contour. Without the outer ring, the `unitcircle_*` and `cc_neg*` keys have no
             effect.
 
     Returns:

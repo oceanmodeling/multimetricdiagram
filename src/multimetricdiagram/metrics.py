@@ -32,21 +32,25 @@ def calculate_metrics(
 
     Returns:
         dict with keys:
-            RMSD: root-mean-square difference between model and observation.
-            URMSD: unbiased root-mean-square difference.
-            MB: mean bias. Scalar: mean(model) - mean(observation); vector: see Notes.
-            MSD, OSD: model and observation standard deviations.
-            MSDonOSD: MSD/OSD (+inf if OSD == 0).
-            SDQ: standard deviations in quadrature, sqrt(MSD² + OSD²).
-            RMSDonSDQ, URMSDonSDQ, MBonSDQ: RMSD, URMSD and MB divided by SDQ.
-            VS: variance similarity, 2·MSD·OSD/(MSD² + OSD²), 0 to 1.
-            VD: variance dissimilarity, sign(MSD - OSD)·(1 - VS), -1 to +1.
-            CC: Pearson correlation coefficient, -1 to +1 (0 if MSD or OSD is 0).
-            DIAS: Diagnostic Index of Agreement with Symmetry, VS·CC - (MB/SDQ)², -inf to 1
-                (1 for perfect agreement).
-            n: sample size, len(model) (int).
-            ddof: the ddof used, 0 or 1 (int).
-            period: the period given (None by default).
+
+            - RMSD: root-mean-square difference between model and observation.
+            - URMSD: unbiased root-mean-square difference.
+            - MB: mean bias. Scalar: mean(model) - mean(observation); vector: see Notes.
+            - MSD: model standard deviation.
+            - OSD: observation standard deviation.
+            - MSDonOSD: MSD/OSD (+inf if OSD == 0).
+            - SDQ: standard deviations in quadrature, sqrt(MSD² + OSD²).
+            - RMSDonSDQ: RMSD divided by SDQ.
+            - URMSDonSDQ: URMSD divided by SDQ.
+            - MBonSDQ: MB divided by SDQ.
+            - VS: variance similarity, 2·MSD·OSD/(MSD² + OSD²), 0 to 1.
+            - VD: variance dissimilarity, sign(MSD - OSD)·(1 - VS), -1 to +1.
+            - CC: Pearson correlation coefficient, -1 to +1 (0 if MSD or OSD is 0).
+            - DIAS: Diagnostic Index of Agreement with Symmetry, VS·CC - (MB/SDQ)², -inf to 1
+              (1 for perfect agreement).
+            - n: sample size, len(model) (int).
+            - ddof: the ddof used, 0 or 1 (int).
+            - period: the period given (None by default).
 
     Raises:
         ValueError: ddof is not 0 or 1; period is not None or a finite real number > 0, or is
@@ -64,8 +68,9 @@ def calculate_metrics(
             they are counted (see Notes).
 
     Notes:
-        Vector case, with VM, VO the per-sample model and observation vectors, <x> the mean
-        over samples, ||x|| the Euclidean norm, "." the dot product, and nu = n - ddof:
+        Vector case, with VM, VO the per-sample model and observation vectors, `<x>` the mean
+        over samples, `||x||` the Euclidean norm, "." the dot product, and nu = n - ddof:
+
             RMSD = <||VM - VO||²>^(1/2)
             URMSD = (sum ||(VM - <VM>) - (VO - <VO>)||² / nu)^(1/2)
             MSD = (sum ||VM - <VM>||² / nu)^(1/2), and OSD likewise
@@ -77,9 +82,11 @@ def calculate_metrics(
         period - period/2 (x moved by whole periods into [-period/2, period/2)), mu the
         circular mean of the observations, the observations are taken as angles from mu and
         the model as those plus the short-way model-observation differences:
+
             mu = period/(2·pi)·arctan2(<sin a>, <cos a>), with a = 2·pi·observation/period
             obs_lin = wrap(observation - mu)
             model_lin = obs_lin + wrap(model - observation)
+
         So MB is the mean short-way difference, RMSD its RMS and URMSD its centered RMS;
         MSD, OSD and CC come from the unwrapped series; all are in the input's units and the
         identities of ordinary scalar data hold. Any input range works (e.g. -180 to 180,

@@ -61,11 +61,12 @@ def add_markerstick(
         label_info: None (default, no labels), a label dict, or a list of label dicts. Each
             dict needs 'text' (any object, converted with str(); None gives ''); labels are
             rotated parallel to the stick. Optional keys:
+
             - 'position' preset (offsets in multiples of fontsize; unlisted offsets are 0):
-                'outside' (default; away from origin): va='bottom', ha='center', out_offset=0.1
-                'inside' (toward origin): va='top', ha='center', out_offset=-0.1
-                'beside' (opposite the stick): va='center'; if MB/SDQ >= 0, ha='right',
-                    cw_offset=-0.1, else ha='left', cw_offset=0.1
+                - 'outside' (default; away from origin): va='bottom', ha='center', out_offset=0.1
+                - 'inside' (toward origin): va='top', ha='center', out_offset=-0.1
+                - 'beside' (opposite the stick): va='center'; if MB/SDQ >= 0, ha='right',
+                  cw_offset=-0.1, else ha='left', cw_offset=0.1
             - 'va', 'ha', 'out_offset' (+ outward), 'cw_offset' (+ clockwise): override the
               preset. A nonzero offset is a gap from the marker's edge as drawn (shape, size and
               half the edge linewidth) to the label's va/ha point; 0 keeps that point at the

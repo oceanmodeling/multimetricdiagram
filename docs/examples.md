@@ -3,6 +3,14 @@
 !!! tip "DPI"
     Save figures at `dpi=300` or more for clear images (the layout does not depend on `dpi`; matplotlib's default is 100 dpi).
 
+!!! note "These pages describe the upcoming version 0.2.0"
+    In version 0.1.0, the current release, `make_fig_axes()` works differently and the usage examples will not run as shown. To use them now, install the development version:
+
+    ```bash
+    pip uninstall multimetricdiagram
+    pip install git+https://github.com/oceanmodeling/multimetricdiagram.git
+    ```
+
 The examples use these lists, one entry per station: `stnslist` (station names), `depth` (bottom depths), `TempSurfaceMod`/`TempSurfaceObs` and `TempBottomMod`/`TempBottomObs` (temperature time series, arrays of shape `(n,)`), and `CurrentSurfaceMod`/`CurrentSurfaceObs` (velocity time series, arrays of shape `(n, 2)`). Runnable versions are in the `usage_examples` folder: `example1.py` to `example6.py`, with synthetic data from `example_data.py`. Run them from that folder, e.g. `python example1.py`; each saves its plot there (`example1.png`, ...).
 
 In every example the metrics are computed first, then passed to `make_fig_axes()`. In Ex 1 to 5 it uses them to omit the diagram's outer ring (CC < 0) when no CC is negative, which leaves more room for the markersticks.

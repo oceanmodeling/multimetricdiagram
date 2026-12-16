@@ -318,6 +318,7 @@ def add_labeledmarker_legend(
     Args:
         ax: Axes to hold the legend.
         entries: One dict, or a list of dicts, one per legend row, top to bottom:
+
             - 'label': the legend text, any object, converted with str(); None gives ''
               (matplotlib's default color, black).
             - 'markerstick_style': optional, as in add_markerstick() (same defaults); only
