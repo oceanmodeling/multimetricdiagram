@@ -431,7 +431,7 @@ def extract_color_values(
         if missing:
             raise KeyError(f'color_by key {color_by!r} not found in metrics[{missing[0]}]')
         return np.asarray([float(m[color_by]) for m in metrics_list], dtype=float), color_by
-    if isinstance(color_by, bytes) or not isinstance(color_by, (Sequence, np.ndarray)):
+    if np.ndim(color_by) == 0:  # not a list, tuple, array or Series
         raise TypeError('color_by must be a metric key string or a sequence of numbers')
     vals = np.asarray(color_by, dtype=float)
     if vals.ndim != 1 or len(vals) != len(metrics_list):
