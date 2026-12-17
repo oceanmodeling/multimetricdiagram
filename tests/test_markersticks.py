@@ -1,5 +1,7 @@
 """Tests for add_markersticks() and colorbar support (multimetric and Taylor diagrams)."""
 
+import sys
+
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
@@ -7,6 +9,7 @@ import pytest
 from matplotlib.colors import BoundaryNorm, Normalize, to_rgba
 
 import multimetricdiagram as mmd
+from multimetricdiagram._colormaps import resolve_cmap
 from multimetricdiagram.alt import taylor
 from multimetricdiagram.markerstick import MarkerStick, MarkerSticks
 
@@ -50,11 +53,18 @@ def test_add_markersticks_without_color_by_list_and_mapping():
     assert res.mappable is None and res.colorbar is None
     assert all(len(ms.labels) == 1 for ms in res.markersticks)
 
-    # mapping input {label: metrics_dict}
+    # mapping input {label: metrics_dict} uses keys as default labels when label_info is None
     _fig2, ax2, _ = mmd.make_fig_axes(metrics)
     res2 = mmd.add_markersticks(ax2, dict(zip(STNS, metrics)))
     assert len(res2.markersticks) == 3
-    assert all(len(ms.labels) == 0 for ms in res2.markersticks)
+    assert all(len(ms.labels) == 1 for ms in res2.markersticks)
+
+    # explicit label_info overrides mapping keys, and numpy array labels are accepted
+    _fig3, ax3, _ = mmd.make_fig_axes(metrics)
+    res3 = mmd.add_markersticks(ax3, dict(zip(STNS, metrics)), label_info=[None, None, None])
+    assert all(len(ms.labels) == 0 for ms in res3.markersticks)
+    res4 = mmd.add_markersticks(ax3, metrics, label_info=np.array(STNS))
+    assert all(len(ms.labels) == 1 for ms in res4.markersticks)
 
 
 def test_add_markersticks_empty_metrics():
@@ -77,7 +87,7 @@ def test_add_markersticks_color_by_sequence_and_metric_key():
     assert res.mappable is not None
     assert res.colorbar is not None
     assert res.colorbar.ax in fig.axes
-    assert res.colorbar.ax.get_xlabel() == 'Depth [m]'
+    assert res.colorbar.ax.get_title() == 'Depth [m]'
     assert res.mappable.norm.vmin == pytest.approx(12.0)
     assert res.mappable.norm.vmax == pytest.approx(52.0)
 
@@ -87,11 +97,54 @@ def test_add_markersticks_color_by_sequence_and_metric_key():
         expected_rgb = to_rgba(cmap(norm(d)))[:3]
         assert tuple(to_rgba(ms.stick.get_color())[:3]) == pytest.approx(expected_rgb)
 
-    # color_by metric key infers colorbar label automatically
+    # color_by metric key infers colorbar label automatically, and default cmap is brightovergray
     _fig2, ax2, _ = mmd.make_fig_axes(metrics)
-    res2 = mmd.add_markersticks(ax2, metrics, color_by='DIAS', cmap=matplotlib.colormaps['plasma'])
+    res2 = mmd.add_markersticks(ax2, metrics, color_by='DIAS')
     assert res2.colorbar is not None
-    assert res2.colorbar.ax.get_xlabel() == 'DIAS'
+    assert res2.colorbar.ax.get_title() == 'DIAS'
+    assert res2.mappable.cmap.name == 'brightovergray'
+    assert res2.colorbar.alpha == pytest.approx(res2.markersticks[0].marker.get_alpha())
+
+    # colorblind-friendlier colormap and explicit Colormap instance both work
+    _fig3, ax3, _ = mmd.make_fig_axes(metrics)
+    res3 = mmd.add_markersticks(
+        ax3,
+        metrics,
+        color_by=np.array(DEPTHS),
+        cmap='brightovergray_colorblindfriendlier',
+        markerstick_style={'alpha': 0.85},
+    )
+    assert res3.mappable.cmap.name == 'brightovergray_colorblindfriendlier'
+    assert res3.colorbar.alpha == pytest.approx(0.85)
+
+    _fig4, ax4, _ = mmd.make_fig_axes(metrics)
+    res4 = mmd.add_markersticks(ax4, metrics, color_by='DIAS', cmap=matplotlib.colormaps['plasma'])
+    assert res4.mappable.cmap.name == 'plasma'
+
+
+def test_resolve_cmap_reversed_and_optional_colorcet(monkeypatch):
+    rev = resolve_cmap('brightovergray_r')
+    fwd = resolve_cmap('brightovergray')
+    assert rev(0.0) == pytest.approx(fwd(1.0))
+
+    # unknown name raises KeyError whether or not colorcet is available
+    with pytest.raises(KeyError):
+        resolve_cmap('no_such_colormap_xyz')
+
+    # optional colorcet support when installed
+    try:
+        import colorcet  # noqa: F401
+    except ImportError:
+        pass
+    else:
+        assert resolve_cmap('fire').name == 'fire'
+        assert resolve_cmap('fire_r').name == 'fire_r'
+        assert resolve_cmap('cet_rainbow') is not None
+
+    # helpful KeyError when colorcet is not installed
+    monkeypatch.setitem(sys.modules, 'colorcet', None)
+    with pytest.raises(KeyError, match='install colorcet'):
+        resolve_cmap('no_such_colormap_xyz')
 
 
 def test_add_markersticks_filled_style_and_no_mutation():
@@ -159,6 +212,74 @@ def test_add_markersticks_multi_group_shared_colorbar_and_mismatch_warning():
         )
     assert r4.colorbar is not r1.colorbar
     assert len(fig.axes) == n_axes_before + 1
+
+    # colorbar=False with a different scale warns so mismatched second groups are caught
+    with pytest.warns(UserWarning, match='does not match the existing colorbar'):
+        mmd.add_markersticks(
+            ax,
+            metrics[2:],
+            color_by=depths4[2:],
+            colorbar=False,
+        )
+
+    # two BoundaryNorms with same endpoints but different interior bins count as different scales
+    _fig_b, ax_b, _ = mmd.make_fig_axes(metrics)
+    n_b_before = len(_fig_b.axes)
+    b1 = BoundaryNorm([0, 20, 60], 2)
+    b2 = BoundaryNorm([0, 40, 60], 2)
+    mmd.add_markersticks(ax_b, metrics[:2], color_by=depths4[:2], norm=b1, color_label='Depth')
+    with pytest.warns(UserWarning, match='Replacing existing colorbar'):
+        mmd.add_markersticks(ax_b, metrics[2:], color_by=depths4[2:], norm=b2, color_label='Depth')
+    assert len(_fig_b.axes) == n_b_before + 1
+
+
+def test_add_markersticks_color_steps_and_nan_handling():
+    metrics = _mmd_metrics()
+    _fig, ax, _ = mmd.make_fig_axes(metrics)
+
+    # color_steps=True follows grayscale bar box count (20 by default)
+    r_auto = mmd.add_markersticks(ax, metrics, color_by=DEPTHS, color_steps=True)
+    assert isinstance(r_auto.mappable.norm, BoundaryNorm)
+    assert len(r_auto.mappable.norm.boundaries) == 21
+    assert r_auto.mappable.cmap.N == 20
+
+    # custom vd_steps changes the box count followed by color_steps=True
+    _fig_v, ax_v, _ = mmd.make_fig_axes(metrics, vdcc_info={'vd_steps': np.linspace(0, 1, 6)})
+    r_custom_vd = mmd.add_markersticks(ax_v, metrics, color_by=DEPTHS, color_steps=True)
+    assert r_custom_vd.mappable.cmap.N == 10
+
+    # integer color_steps and constant values
+    _fig_n, ax_n, _ = mmd.make_fig_axes(metrics)
+    r_int = mmd.add_markersticks(
+        ax_n,
+        metrics,
+        color_by=[25.0, 25.0, 25.0],
+        cmap='brightovergray_colorblindfriendlier',
+        color_steps=6,
+    )
+    assert r_int.mappable.cmap.N == 6
+    assert len(r_int.mappable.norm.boundaries) == 7
+
+    # color_steps validation
+    with pytest.raises(ValueError, match='color_steps must be'):
+        mmd.add_markersticks(ax_n, metrics, color_by=DEPTHS, color_steps=0)
+    with pytest.raises(ValueError, match='Cannot pass color_steps together with norm'):
+        mmd.add_markersticks(ax_n, metrics, color_by=DEPTHS, norm=Normalize(0, 100), color_steps=5)
+
+    # NaN in color_by warns and draws in 'black' for both continuous and stepped colors
+    for steps in (None, 5):
+        _fig_nan, ax_nan, _ = mmd.make_fig_axes(metrics)
+        with pytest.warns(UserWarning, match='non-finite value'):
+            r_nan = mmd.add_markersticks(
+                ax_nan,
+                metrics,
+                color_by=[12.0, np.nan, 52.0],
+                color_steps=steps,
+            )
+        nan_rgb = tuple(to_rgba(r_nan.markersticks[1].stick.get_color())[:3])
+        assert nan_rgb == pytest.approx(to_rgba('black')[:3])
+        top_rgb = tuple(to_rgba(r_nan.markersticks[2].stick.get_color())[:3])
+        assert nan_rgb != pytest.approx(top_rgb)
 
 
 def test_add_markersticks_custom_norm_cax_and_generic_polar_axes():
@@ -254,9 +375,17 @@ def test_label_info_variants_and_validation_are_atomic():
 def test_adjust_markerstick_labels_accepts_markersticks_directly_and_in_list():
     metrics = _mmd_metrics()
     _fig, ax, _ = mmd.make_fig_axes(metrics)
-    r1 = mmd.add_markersticks(ax, metrics[:2], label_info=STNS[:2], color_by=DEPTHS[:2])
+    r1 = mmd.add_markersticks(
+        ax, metrics[:2], label_info=STNS[:2], color_by=DEPTHS[:2], vmin=10.0, vmax=60.0
+    )
     r2 = mmd.add_markersticks(
-        ax, metrics[2:], label_info=STNS[2:], color_by=DEPTHS[2:], colorbar=False
+        ax,
+        metrics[2:],
+        label_info=STNS[2:],
+        color_by=DEPTHS[2:],
+        vmin=10.0,
+        vmax=60.0,
+        colorbar=False,
     )
     moved_single = mmd.adjust_markerstick_labels(ax, r1)
     assert isinstance(moved_single, list)
@@ -278,12 +407,14 @@ def test_taylor_add_markersticks_with_colorbar(left_quadrant):
         label_info=[*STNS, 'D04'] if left_quadrant else STNS,
         color_by=depths,
         color_label='Depth [m]',
-        cmap='viridis',
+        color_steps=True,
     )
     assert isinstance(res, MarkerSticks)
     assert len(res.markersticks) == len(metrics)
     assert res.mappable is not None and res.colorbar is not None
+    assert res.mappable.cmap.N == 20
     assert res.colorbar.ax in fig.axes
+    assert res.colorbar.ax.get_title() == 'Depth [m]'
     cb_pos = res.colorbar.ax.get_position()
     assert 0.0 < cb_pos.x0 < cb_pos.x1 < 1.0
     assert 0.0 < cb_pos.y0 < cb_pos.y1 < 0.2

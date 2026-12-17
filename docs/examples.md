@@ -5,7 +5,7 @@
 
 The examples use these lists, one entry per station: `stnslist` (station names), `depth` (bottom depths), `TempSurfaceMod`/`TempSurfaceObs` and `TempBottomMod`/`TempBottomObs` (temperature time series, arrays of shape `(n,)`), and `CurrentSurfaceMod`/`CurrentSurfaceObs` (velocity time series, arrays of shape `(n, 2)`). Runnable versions are in the `usage_examples` folder: `example1.py` to `example7.py`, with synthetic data from `example_data.py`. Run them from that folder, e.g. `python example1.py`; each saves its plot there (`example1.png`, ...).
 
-In every example the metrics are computed first, then passed to `make_fig_axes()`. In Ex 1 to 5 it uses them to omit the diagram's outer ring (CC < 0) when no CC is negative, which leaves more room for the markersticks. In Ex 6 it uses them in the same way for the Taylor diagram's left quadrant (CC < 0).
+In every example the metrics are computed first, then passed to `make_fig_axes()`. In Ex 1 to 6 it uses them to omit the diagram's outer ring (CC < 0) when no CC is negative, which leaves more room for the markersticks. In Ex 7 it uses them in the same way for the Taylor diagram's left quadrant (CC < 0).
 
 ## Ex 1: Single Group, Default Style
 
@@ -137,38 +137,9 @@ fig.savefig('example5.png', dpi=300)
 
 ![Example 5: Vector inputs with crowded markersticks repositioned by adjust_markerstick_labels()](assets/example5.png)
 
-## Ex 6: Taylor Diagram
+## Ex 6: Color Markersticks by an Additional Variable
 
-Same as Ex 2, but on a Taylor diagram (`multimetricdiagram.alt.taylor`). No CC is negative, so the left quadrant is omitted. `make_fig_axes()` also uses the metrics to choose the outer radius. Two example figures: `patternonly=True`, bias set to zero, only markers with no bias sticks (`example6_patternonly.png`); then default (`patternonly=False`) so bias sticks are shown (`example6.png`). In the latter, note the stations appear in different order, by distance of stick end to star, compared to Ex 2; the ordering is by NSE here and by DIAS in Ex 2.
-
-```python
-import multimetricdiagram as mmd
-
-taylor = mmd.alt.taylor
-for patternonly in (True, False):
-    metrics = [
-        taylor.calculate_metrics(mod, obs, patternonly=patternonly)
-        for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)
-    ]
-    fig, ax_polar, ax_legend = taylor.make_fig_axes(metrics, patternonly=patternonly)
-    for stn, m in zip(stnslist, metrics):
-        taylor.add_markerstick(ax_polar, m, label_info={'text': stn})
-    legend_entry = {'label': 'Near-Surface Temperature', 'label_info': {'text': 'StnID'}}
-    taylor.add_labeledmarker_legend(ax_legend, legend_entry, loc='center')
-    fig.savefig('example6_patternonly.png' if patternonly else 'example6.png', dpi=300)
-```
-
-**`patternonly=True`** (markers only, no bias sticks):
-
-![Example 6 (patternonly=True): Taylor diagram without bias sticks](assets/example6_patternonly.png)
-
-**`patternonly=False`** (default, with bias sticks):
-
-![Example 6 (patternonly=False): Taylor diagram with bias sticks](assets/example6.png)
-
-## Ex 7: Color Markersticks by an Additional Variable
-
-Color markersticks by an additional variable (here, station bottom depth) using `add_markersticks()` with `color_by`, a shared colormap (`cmap='turbo'`, `vmin`, `vmax`), and a horizontal colorbar across two groups (near-surface circles, near-bottom squares). Legend entries use neutral dark gray so marker shape encodes group and color encodes depth.
+Color markersticks by an additional variable (here, station bottom depth) using `add_markersticks()` with `color_by`, the default colormap (`'brightovergray'`), `vmin`/`vmax`, and a horizontal colorbar across two groups (near-surface circles, near-bottom squares). Legend entries use neutral dark gray so marker shape encodes group and color encodes depth.
 
 ```python
 import multimetricdiagram as mmd
@@ -182,10 +153,9 @@ res_surf = mmd.add_markersticks(
     ax_polar,
     surface,
     label_info=stnslist,
-    markerstick_style={'marker': 'o', 'alpha': 0.85},
+    markerstick_style={'marker': 'o'},
     color_by=depth,
     color_label='Depth [m]',
-    cmap='turbo',
     vmin=vmin,
     vmax=vmax,
 )
@@ -193,9 +163,8 @@ res_bot = mmd.add_markersticks(
     ax_polar,
     bottom,
     label_info=stnslist,
-    markerstick_style={'marker': 's', 'alpha': 0.85},
+    markerstick_style={'marker': 's'},
     color_by=depth,
-    cmap='turbo',
     vmin=vmin,
     vmax=vmax,
     colorbar=False,
@@ -217,7 +186,36 @@ mmd.add_labeledmarker_legend(
     ],
     loc='center',
 )
-fig.savefig('example7.png', dpi=300)
+fig.savefig('example6.png', dpi=300)
 ```
 
-![Example 7: Markersticks colored by station bottom depth with a shared colorbar](assets/example7.png)
+![Example 6: Markersticks colored by station bottom depth with a shared colorbar](assets/example6.png)
+
+## Ex 7: Taylor Diagram
+
+Same as Ex 2, but on a Taylor diagram (`multimetricdiagram.alt.taylor`). No CC is negative, so the left quadrant is omitted. `make_fig_axes()` also uses the metrics to choose the outer radius. Two example figures: `patternonly=True`, bias set to zero, only markers with no bias sticks (`example7_patternonly.png`); then default (`patternonly=False`) so bias sticks are shown (`example7.png`). In the latter, note the stations appear in different order, by distance of stick end to star, compared to Ex 2; the ordering is by NSE here and by DIAS in Ex 2.
+
+```python
+import multimetricdiagram as mmd
+
+taylor = mmd.alt.taylor
+for patternonly in (True, False):
+    metrics = [
+        taylor.calculate_metrics(mod, obs, patternonly=patternonly)
+        for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)
+    ]
+    fig, ax_polar, ax_legend = taylor.make_fig_axes(metrics, patternonly=patternonly)
+    for stn, m in zip(stnslist, metrics):
+        taylor.add_markerstick(ax_polar, m, label_info={'text': stn})
+    legend_entry = {'label': 'Near-Surface Temperature', 'label_info': {'text': 'StnID'}}
+    taylor.add_labeledmarker_legend(ax_legend, legend_entry, loc='center')
+    fig.savefig('example7_patternonly.png' if patternonly else 'example7.png', dpi=300)
+```
+
+**`patternonly=True`** (markers only, no bias sticks):
+
+![Example 7 (patternonly=True): Taylor diagram without bias sticks](assets/example7_patternonly.png)
+
+**`patternonly=False`** (default, with bias sticks):
+
+![Example 7 (patternonly=False): Taylor diagram with bias sticks](assets/example7.png)

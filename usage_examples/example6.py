@@ -1,24 +1,43 @@
-# Ex 6: Same as Ex 2, but on a Taylor diagram (multimetricdiagram.alt.taylor). No CC is negative,
-# so the left quadrant is omitted. make_fig_axes() also uses the metrics to choose the outer
-# radius.
-# Two example figures: patternonly=True, bias set to zero, only markers with no bias sticks,
-# example6_patternonly.png; then default (patternonly=False) so bias sticks are shown,
-# example6.png. In the latter, note the stations appear in different order, by distance of stick
-# end to star, compared to Ex 2; the ordering is by NSE here and by DIAS in Ex 2.
+# Ex 6: Color markersticks by an additional variable (station bottom depth) with the default
+# colormap ('brightovergray') and horizontal colorbar across two groups (near-surface circles,
+# near-bottom squares), using add_markersticks(). Legend icons use neutral dark gray so shape
+# encodes group and color encodes depth.
 
 """Ex 6 of the documentation usage examples, with synthetic data (example_data.py)."""
 
-from example_data import TempSurfaceMod, TempSurfaceObs, stnslist
+from example_data import (
+    TempBottomMod,
+    TempBottomObs,
+    TempSurfaceMod,
+    TempSurfaceObs,
+    depth,
+    stnslist,
+)
 
 import multimetricdiagram as mmd
 
-taylor = mmd.alt.taylor
-for patternonly in (True, False):
-    metrics = [taylor.calculate_metrics(mod, obs, patternonly=patternonly)
-               for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)]
-    fig, ax_polar, ax_legend = taylor.make_fig_axes(metrics, patternonly=patternonly)
-    for stn, m in zip(stnslist, metrics):
-        taylor.add_markerstick(ax_polar, m, label_info={'text': stn})
-    legend_entry = {'label': 'Near-Surface Temperature', 'label_info': {'text': 'StnID'}}
-    taylor.add_labeledmarker_legend(ax_legend, legend_entry, loc='center')
-    fig.savefig('example6_patternonly.png' if patternonly else 'example6.png', dpi=300)
+surface = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)]
+bottom = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempBottomMod, TempBottomObs)]
+fig, ax_polar, ax_legend = mmd.make_fig_axes(surface + bottom)
+
+vmin, vmax = min(depth), max(depth)
+res_surf = mmd.add_markersticks(
+    ax_polar, surface, label_info=stnslist,
+    markerstick_style={'marker': 'o'},
+    color_by=depth, color_label='Depth [m]', vmin=vmin, vmax=vmax,
+)
+res_bot = mmd.add_markersticks(
+    ax_polar, bottom, label_info=stnslist,
+    markerstick_style={'marker': 's'},
+    color_by=depth, vmin=vmin, vmax=vmax, colorbar=False,
+)
+mmd.adjust_markerstick_labels(ax_polar, [res_surf, res_bot])
+mmd.add_labeledmarker_legend(ax_legend, [
+    {'label': 'Near-Surface Temperature',
+     'markerstick_style': {'marker': 'o', 'color': '0.3'},
+     'label_info': {'text': 'StnID'}},
+    {'label': 'Near-Bottom Temperature',
+     'markerstick_style': {'marker': 's', 'color': '0.3'},
+     'label_info': {'text': 'StnID'}},
+], loc='center')
+fig.savefig('example6.png', dpi=300)

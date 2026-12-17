@@ -4,18 +4,25 @@ import warnings
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, NamedTuple
 
-import matplotlib
 import numpy as np
 from matplotlib.cm import ScalarMappable
 from matplotlib.collections import PathCollection
 from matplotlib.colorbar import Colorbar
-from matplotlib.colors import Colormap, Normalize, is_color_like, to_rgba
+from matplotlib.colors import (
+    BoundaryNorm,
+    Colormap,
+    ListedColormap,
+    Normalize,
+    is_color_like,
+    to_rgba,
+)
 from matplotlib.lines import Line2D
 from matplotlib.markers import MarkerStyle
 from matplotlib.patches import PathPatch
 from matplotlib.path import Path
 from matplotlib.transforms import Affine2D
 
+from ._colormaps import resolve_cmap
 from ._defaults import (
     ALPHA,
     LABEL_FONTSIZE,
@@ -39,6 +46,7 @@ _OUTER_RING_ATTR = '_mmd_outer_ring'
 _GRAYSCALE_BAR_AX_ATTR = '_mmd_grayscale_bar_ax'
 _FONTSIZE_ATTR = '_mmd_fontsize'
 _COLORBAR_ATTR = '_mmd_colorbar_info'
+_MISSING_COLOR = 'black'
 
 
 class MarkerStick(NamedTuple):
@@ -75,9 +83,10 @@ def add_markerstick(
             the diagram without the outer ring (see its metrics and outer_ring arguments).
         markerstick_style: Optional dict styling marker, stick and label color; keys are routed
             by _resolve_markerstick_style(). Defaults: color 'r'; open (unfilled) 'o' marker,
-            size 14; stick linewidth 1.5; alpha 0.6 (marker and stick); zorder 2. A flat
-            'zorder' sets marker and stick; 'zorder' in the 'marker' or 'stick' sub-dict sets
-            that part alone.
+            size 14; stick linewidth 1.5; alpha 0.6 (marker and stick); zorder 2. Pass
+            'filled': True to fill the marker face with the markerstick color (unless an
+            explicit facecolors/facecolor is also given). A flat 'zorder' sets marker and stick;
+            'zorder' in the 'marker' or 'stick' sub-dict sets that part alone.
         label_info: None (default, no labels), a label dict, or a list of label dicts. Each
             dict needs 'text' (any object, converted with str(); None gives ''); labels are
             rotated parallel to the stick. Optional keys:
@@ -146,7 +155,8 @@ def add_markersticks(
     label_info: Sequence[str | dict[str, Any] | list[dict[str, Any]] | None] | None = None,
     color_by: str | Sequence[float] | None = None,
     color_label: str | None = None,
-    cmap: str | Colormap = 'viridis',
+    cmap: str | Colormap = 'brightovergray',
+    color_steps: int | bool | None = None,
     vmin: float | None = None,
     vmax: float | None = None,
     norm: Normalize | None = None,
@@ -160,25 +170,36 @@ def add_markersticks(
     Args:
         ax: Polar axes (e.g. from make_fig_axes()).
         metrics: Sequence of calculate_metrics() dicts, or a {label: metrics_dict} mapping.
+            When a mapping is passed and label_info is None, its keys are used as default text
+            labels (pass label_info=[None] * len(metrics) or list(metrics.values()) to omit
+            labels).
         markerstick_style: Optional style dict applied to every markerstick (see
             add_markerstick()). With color_by, each stick's mapped RGBA color overrides 'color'
             (pass 'filled': True to also fill the marker face with that color).
         label_info: Optional sequence with one entry per markerstick: a string (shorthand for
             {'text': s}), a label dict, a list of label dicts, or None.
         color_by: Optional variable to color markersticks by: a metrics dict key (e.g. 'DIAS',
-            'CC') or a sequence of numeric values of the same length as metrics.
+            'CC') or a sequence of numeric values of the same length as metrics. Non-finite
+            values emit a UserWarning and are drawn in 'black'.
         color_label: Label for the colorbar; defaults to color_by when it is a metric key string.
-        cmap: Matplotlib colormap name or Colormap instance (default 'viridis').
+        cmap: 'brightovergray' (default), 'brightovergray_colorblindfriendlier' (both also
+            accept a '_r' suffix), any matplotlib colormap name, any colorcet name if colorcet
+            is installed (e.g. 'fire', 'bmy', 'cet_rainbow'), or a Colormap instance.
+        color_steps: None (default) for continuous colors; True for as many equal steps from
+            vmin to vmax as the MSD/OSD grayscale bar has boxes (20 by default, and on a
+            Taylor diagram); or the number of steps (e.g. 5 to 7 works well with
+            'brightovergray_colorblindfriendlier'). Cannot be combined with norm.
         vmin: Lower bound of the color scale; defaults to the minimum finite value of color_by.
             Cannot be combined with norm.
         vmax: Upper bound of the color scale; defaults to the maximum finite value of color_by.
             Cannot be combined with norm.
         norm: Optional matplotlib Normalize instance (e.g. BoundaryNorm, TwoSlopeNorm). Cannot be
-            combined with vmin or vmax.
+            combined with vmin, vmax, or color_steps.
         colorbar: Whether to attach a colorbar when color_by is given (default True). Set to
-            False on subsequent calls that share the same color scale.
+            False on subsequent calls that share the same color scale (warns if the scale
+            differs from an existing colorbar on ax).
         cax: Optional Axes into which to draw the colorbar. By default a horizontal colorbar is
-            placed below the MSD/OSD grayscale bar.
+            placed below the MSD/OSD grayscale bar, matching the markersticks' alpha.
         colorbar_kwargs: Optional extra keyword arguments passed to fig.colorbar().
 
     Returns:
@@ -189,7 +210,7 @@ def add_markersticks(
     Raises:
         TypeError: metrics, label_info or color_by has an invalid type.
         ValueError: lengths do not match, metrics are invalid or outside the diagram, norm is
-            combined with vmin/vmax, or color limits are invalid.
+            combined with vmin/vmax/color_steps, or color_steps/color limits are invalid.
         KeyError: color_by is a string key missing from a metrics dict.
     """
     return _add_markersticks_bulk(
@@ -201,7 +222,7 @@ def add_markersticks(
         ),
         markerstick_style=markerstick_style,
         label_info=label_info,
-        color_spec=(color_by, color_label, cmap, vmin, vmax, norm),
+        color_spec=(color_by, color_label, cmap, vmin, vmax, norm, color_steps),
         cb_spec=(colorbar, cax, colorbar_kwargs),
     )
 
@@ -230,6 +251,18 @@ def _coerce_bulk_label_info(
     return coerced
 
 
+def _n_color_steps(ax: Any, color_steps: int | bool | None) -> int | None:
+    """Number of color steps, or None for continuous colors (see add_markersticks())."""
+    if color_steps is None or (isinstance(color_steps, (bool, np.bool_)) and not color_steps):
+        return None
+    if isinstance(color_steps, (bool, np.bool_)):
+        gs_ax = getattr(ax, _GRAYSCALE_BAR_AX_ATTR, None)
+        return 20 if gs_ax is None else len(gs_ax.get_xticks()) - 1
+    if not isinstance(color_steps, (int, np.integer)) or color_steps < 1:
+        raise ValueError(f'color_steps must be None, True or an int >= 1, got {color_steps!r}')
+    return int(color_steps)
+
+
 def _resolve_mappable(
     color_by: str | Sequence[float],
     metrics_list: Sequence[Mapping[str, Any]],
@@ -239,14 +272,24 @@ def _resolve_mappable(
     vmin: float | None,
     vmax: float | None,
     norm: Normalize | None,
+    n_steps: int | None,
 ) -> tuple[np.ndarray, ScalarMappable, str | None]:
     if norm is not None and (vmin is not None or vmax is not None):
         raise ValueError('Cannot pass vmin or vmax together with norm')
+    if norm is not None and n_steps is not None:
+        raise ValueError('Cannot pass color_steps together with norm')
     values, inferred_label = extract_color_values(color_by, metrics_list)
-    cmap_obj = matplotlib.colormaps[cmap] if isinstance(cmap, str) else cmap
+    cmap_obj = resolve_cmap(cmap)
     if norm is None:
         lo, hi = resolve_color_limits(values, vmin=vmin, vmax=vmax)
         norm_obj: Normalize = Normalize(vmin=lo, vmax=hi)
+        if n_steps is not None:
+            if lo == hi:
+                pad = 0.1 if lo == 0.0 else 0.1 * abs(lo)
+                lo, hi = lo - pad, hi + pad
+            norm_obj = BoundaryNorm(np.linspace(lo, hi, n_steps + 1), n_steps, clip=True)
+            colors = cmap_obj(np.linspace(0, 1, n_steps))
+            cmap_obj = ListedColormap(colors, name=f'{cmap_obj.name}_{n_steps}')
     else:
         norm_obj = norm
     mappable = ScalarMappable(norm=norm_obj, cmap=cmap_obj)
@@ -255,9 +298,15 @@ def _resolve_mappable(
     return values, mappable, title
 
 
-def _colorbar_signature(mappable: ScalarMappable, label: str | None) -> tuple[Any, ...]:
+def _scale_signature(mappable: ScalarMappable) -> tuple[Any, ...]:
     norm = mappable.norm
-    return (mappable.cmap.name, type(norm), norm.vmin, norm.vmax, label)
+    bounds = getattr(norm, 'boundaries', None)
+    bounds = None if bounds is None else tuple(bounds)
+    return (mappable.cmap.name, type(norm), norm.vmin, norm.vmax, bounds)
+
+
+def _colorbar_signature(mappable: ScalarMappable, label: str | None) -> tuple[Any, ...]:
+    return (*_scale_signature(mappable), label)
 
 
 def _auto_colorbar_rect(
@@ -331,7 +380,10 @@ def _attach_colorbar(
 
     cb.ax.tick_params(labelsize=fontsize)
     if label:
-        cb.set_label(label, fontsize=fontsize)
+        if cb.orientation == 'horizontal':
+            cb.ax.set_title(label, fontsize=fontsize)  # above the bar, as for MSD/OSD
+        else:
+            cb.set_label(label, fontsize=fontsize)
     return cb
 
 
@@ -350,13 +402,15 @@ def _add_markersticks_bulk(
         float | None,
         float | None,
         Normalize | None,
+        int | bool | None,
     ],
     cb_spec: tuple[bool, Any | None, dict[str, Any] | None],
 ) -> MarkerSticks:
-    color_by, color_label, cmap, vmin, vmax, norm = color_spec
+    color_by, color_label, cmap, vmin, vmax, norm, color_steps = color_spec
     colorbar, cax, colorbar_kwargs = cb_spec
-    metrics_list, _ = normalize_metrics_input(metrics)
-    coerced_labels = _coerce_bulk_label_info(label_info, len(metrics_list))
+    metrics_list, dict_keys = normalize_metrics_input(metrics)
+    effective_labels = dict_keys if (label_info is None and dict_keys is not None) else label_info
+    coerced_labels = _coerce_bulk_label_info(effective_labels, len(metrics_list))
 
     color_vals: np.ndarray | None = None
     mappable: ScalarMappable | None = None
@@ -370,17 +424,31 @@ def _add_markersticks_bulk(
             vmin=vmin,
             vmax=vmax,
             norm=norm,
+            n_steps=_n_color_steps(ax, color_steps),
         )
 
     # validate every metrics dict before drawing any artists
     for m in metrics_list:
         validate_single(m)
 
+    if color_vals is not None:
+        bad_mask = ~np.isfinite(color_vals)
+        if np.any(bad_mask):
+            warnings.warn(
+                f'{int(bad_mask.sum())} non-finite value(s) in color_by; '
+                f'drawing in {_MISSING_COLOR!r}',
+                UserWarning,
+                stacklevel=3,
+            )
+
     base_style = dict(markerstick_style) if markerstick_style is not None else {}
     drawn: list[MarkerStick] = []
     for i, m in enumerate(metrics_list):
         if mappable is not None and color_vals is not None:
-            stick_style = {**base_style, 'color': mappable.to_rgba(color_vals[i])}
+            color_val = (
+                mappable.to_rgba(color_vals[i]) if np.isfinite(color_vals[i]) else _MISSING_COLOR
+            )
+            stick_style = {**base_style, 'color': color_val}
         else:
             stick_style = dict(base_style) if base_style else None
         drawn.append(
@@ -388,8 +456,24 @@ def _add_markersticks_bulk(
         )
 
     cb: Colorbar | None = None
-    if mappable is not None and colorbar and len(metrics_list) > 0:
-        cb = _attach_colorbar(ax, mappable, cb_label, cax=cax, colorbar_kwargs=colorbar_kwargs)
+    if mappable is not None and len(metrics_list) > 0:
+        if colorbar:
+            cb_kwargs = {'alpha': drawn[0].marker.get_alpha(), **(colorbar_kwargs or {})}
+            cb = _attach_colorbar(ax, mappable, cb_label, cax=cax, colorbar_kwargs=cb_kwargs)
+        else:
+            prev = getattr(ax, _COLORBAR_ATTR, None)
+            if prev is not None:
+                prev_sig, prev_cb = prev
+                if prev_cb.ax in ax.get_figure().axes and prev_sig[:-1] != _scale_signature(
+                    mappable
+                ):
+                    warnings.warn(
+                        'color scale with colorbar=False does not match the existing colorbar '
+                        'on ax; pass matching vmin/vmax (or norm), cmap, and color_steps so the '
+                        'colorbar applies to both groups',
+                        UserWarning,
+                        stacklevel=3,
+                    )
 
     return MarkerSticks(markersticks=drawn, mappable=mappable, colorbar=cb)
 

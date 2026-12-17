@@ -110,7 +110,8 @@ def add_markersticks(
     label_info: Sequence[str | dict[str, Any] | list[dict[str, Any]] | None] | None = None,
     color_by: str | Sequence[float] | None = None,
     color_label: str | None = None,
-    cmap: str | Colormap = 'viridis',
+    cmap: str | Colormap = 'brightovergray',
+    color_steps: int | bool | None = None,
     vmin: float | None = None,
     vmax: float | None = None,
     norm: Normalize | None = None,
@@ -125,20 +126,33 @@ def add_markersticks(
     Args:
         ax: Polar axes from taylor.make_fig_axes().
         metrics: Sequence of taylor.calculate_metrics() dicts, or a {label: metrics_dict} mapping.
+            When a mapping is passed and label_info is None, its keys are used as default text
+            labels (pass label_info=[None] * len(metrics) or list(metrics.values()) to omit
+            labels).
         markerstick_style: Optional style dict applied to every markerstick (as in the top-level
             add_markersticks()).
         label_info: Optional sequence with one entry per markerstick: a string (shorthand for
             {'text': s}), a label dict, a list of label dicts, or None.
         color_by: Optional variable to color markersticks by: a metrics dict key or a sequence
-            of numeric values of the same length as metrics.
+            of numeric values of the same length as metrics. Non-finite values emit a UserWarning
+            and are drawn in 'black'.
         color_label: Label for the colorbar; defaults to color_by when it is a metric key string.
-        cmap: Matplotlib colormap name or Colormap instance (default 'viridis').
+        cmap: 'brightovergray' (default), 'brightovergray_colorblindfriendlier' (both also
+            accept a '_r' suffix), any matplotlib colormap name, any colorcet name if colorcet
+            is installed (e.g. 'fire', 'bmy', 'cet_rainbow'), or a Colormap instance.
+        color_steps: None (default) for continuous colors; True for 20 equal steps from vmin to
+            vmax; or the number of steps (e.g. 5 to 7 works well with
+            'brightovergray_colorblindfriendlier'). Cannot be combined with norm.
         vmin: Lower bound of the color scale; cannot be combined with norm.
         vmax: Upper bound of the color scale; cannot be combined with norm.
-        norm: Optional matplotlib Normalize instance; cannot be combined with vmin or vmax.
-        colorbar: Whether to attach a colorbar when color_by is given (default True).
+        norm: Optional matplotlib Normalize instance; cannot be combined with vmin, vmax, or
+            color_steps.
+        colorbar: Whether to attach a colorbar when color_by is given (default True). Set to
+            False on subsequent calls that share the same color scale (warns if the scale
+            differs from an existing colorbar on ax).
         cax: Optional Axes into which to draw the colorbar. By default a horizontal colorbar is
-            placed below the Taylor diagram's horizontal axis titles.
+            placed below the Taylor diagram's horizontal axis titles, matching the markersticks'
+            alpha.
         colorbar_kwargs: Optional extra keyword arguments passed to fig.colorbar().
 
     Returns:
@@ -160,6 +174,6 @@ def add_markersticks(
         ),
         markerstick_style=markerstick_style,
         label_info=label_info,
-        color_spec=(color_by, color_label, cmap, vmin, vmax, norm),
+        color_spec=(color_by, color_label, cmap, vmin, vmax, norm, color_steps),
         cb_spec=(colorbar, cax, colorbar_kwargs),
     )
