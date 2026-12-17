@@ -212,7 +212,7 @@ def _coerce_bulk_label_info(
 ) -> list[dict[str, Any] | list[dict[str, Any]] | None]:
     if label_info is None:
         return [None] * n_items
-    if isinstance(label_info, (str, bytes)) or not isinstance(label_info, Sequence):
+    if isinstance(label_info, (str, bytes)) or not isinstance(label_info, (Sequence, np.ndarray)):
         raise TypeError(
             'label_info must be None or a sequence of strings, dicts, lists of dicts, or None; '
             f'got {type(label_info).__name__}'
