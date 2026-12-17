@@ -30,14 +30,6 @@ See [Usage Examples](examples.md) for the full set of examples and [Diagram Elem
 
 ## Installation
 
-!!! note "These pages describe the upcoming version 0.2.0"
-    In version 0.1.0, the current release, `make_fig_axes()` works differently and the usage examples will not run as shown. To use them now, install the development version:
-
-    ```bash
-    pip uninstall multimetricdiagram
-    pip install git+https://github.com/oceanmodeling/multimetricdiagram.git
-    ```
-
 Requires Python 3.11 or later. Dependencies: `numpy` 1.26 or later, `matplotlib` 3.8 or later.
 
 === "PyPI"
