@@ -1,16 +1,28 @@
-"""Markersticks on the multimetric diagram: add_markerstick(), _resolve_markerstick_style()."""
+"""Markersticks on the multimetric diagram: add_markerstick(), add_markersticks()."""
 
+import warnings
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, NamedTuple
 
 import numpy as np
+from matplotlib.cm import ScalarMappable
 from matplotlib.collections import PathCollection
-from matplotlib.colors import is_color_like, to_rgba
+from matplotlib.colorbar import Colorbar
+from matplotlib.colors import (
+    BoundaryNorm,
+    Colormap,
+    ListedColormap,
+    Normalize,
+    is_color_like,
+    to_rgba,
+)
 from matplotlib.lines import Line2D
 from matplotlib.markers import MarkerStyle
 from matplotlib.patches import PathPatch
 from matplotlib.path import Path
 from matplotlib.transforms import Affine2D
 
+from ._colormaps import resolve_cmap
 from ._defaults import (
     ALPHA,
     LABEL_FONTSIZE,
@@ -21,12 +33,20 @@ from ._defaults import (
     MARKERSTICK_COLOR,
     STICK_LINEWIDTH,
 )
+from ._geometry import (
+    extract_color_values,
+    markerstick_geometry,
+    normalize_metrics_input,
+    resolve_color_limits,
+)
 from ._text import text_polar
 
-# |1 - r²| (= VS*CC) below this counts as r = 1: the marker is on the unit circle (CC = 0)
-_RING_TOL = 1e-12
 # set by make_fig_axes() on ax_polar: whether it drew the outer ring (CC < 0), True or False
 _OUTER_RING_ATTR = '_mmd_outer_ring'
+_GRAYSCALE_BAR_AX_ATTR = '_mmd_grayscale_bar_ax'
+_FONTSIZE_ATTR = '_mmd_fontsize'
+_COLORBAR_ATTR = '_mmd_colorbar_info'
+_MISSING_COLOR = 'black'
 
 
 class MarkerStick(NamedTuple):
@@ -35,6 +55,14 @@ class MarkerStick(NamedTuple):
     marker: PathCollection
     stick: Line2D
     labels: list[PathPatch]
+
+
+class MarkerSticks(NamedTuple):
+    """The result of add_markersticks(): markersticks, ScalarMappable and optional Colorbar."""
+
+    markersticks: list[MarkerStick]
+    mappable: ScalarMappable | None
+    colorbar: Colorbar | None
 
 
 def add_markerstick(
@@ -55,9 +83,10 @@ def add_markerstick(
             the diagram without the outer ring (see its metrics and outer_ring arguments).
         markerstick_style: Optional dict styling marker, stick and label color; keys are routed
             by _resolve_markerstick_style(). Defaults: color 'r'; open (unfilled) 'o' marker,
-            size 14; stick linewidth 1.5; alpha 0.6 (marker and stick); zorder 2. A flat
-            'zorder' sets marker and stick; 'zorder' in the 'marker' or 'stick' sub-dict sets
-            that part alone.
+            size 14; stick linewidth 1.5; alpha 0.6 (marker and stick); zorder 2. Pass
+            'filled': True to fill the marker face with the markerstick color (unless an
+            explicit facecolors/facecolor is also given). A flat 'zorder' sets marker and stick;
+            'zorder' in the 'marker' or 'stick' sub-dict sets that part alone.
         label_info: None (default, no labels), a label dict, or a list of label dicts. Each
             dict needs 'text' (any object, converted with str(); None gives ''); labels are
             rotated parallel to the stick. Optional keys:
@@ -105,83 +134,348 @@ def add_markerstick(
         Thin marker edge ('linewidths'), thick stick ('linewidth'):
             mmd.add_markerstick(ax, metrics, markerstick_style={'linewidths': 0.5, 'linewidth': 4})
     """
-    required_metrics = {
-        'RMSDonSDQ',
-        'URMSDonSDQ',
-        'MBonSDQ',
-        'CC',
-        'VS',
-        'MSD',
-        'OSD',
-        'n',
-        'ddof',
-    }
-    missing = required_metrics - set(metrics.keys())
-    if missing:
-        raise ValueError(f'Missing metrics: {missing}')
-    if metrics['ddof'] not in (0, 1):
-        raise ValueError(f"metrics['ddof'] must be 0 or 1, got {metrics['ddof']!r}")
-    f = metrics['n'] / (metrics['n'] - metrics['ddof'])
-    consistency_pairs = (
-        (metrics['RMSDonSDQ'] ** 2, metrics['URMSDonSDQ'] ** 2 / f + metrics['MBonSDQ'] ** 2),
-        (metrics['URMSDonSDQ'] ** 2, 1 - metrics['VS'] * metrics['CC']),
-        (
-            metrics['VS'],
-            2 * metrics['MSD'] * metrics['OSD'] / (metrics['MSD'] ** 2 + metrics['OSD'] ** 2),
-        ),
-    )
-    if any(not np.isclose(a, b) for a, b in consistency_pairs):
-        raise ValueError(
-            'Inconsistent metrics: must satisfy (RMSD/SDQ)² = (URMSD/SDQ)²/f + (MB/SDQ)² '
-            '(f = n/(n-ddof)), (URMSD/SDQ)² = 1 - VS*CC, and VS = 2*MSD*OSD/(MSD² + OSD²)'
-        )
+    geom = markerstick_geometry(metrics, outer_ring=getattr(ax, _OUTER_RING_ATTR, None))
     label_dicts = _label_dicts(label_info)
-
-    # marker position: r = URMSD/SDQ; theta from CC, or from VS on the unit circle (r ~ 1)
-    r = metrics["URMSDonSDQ"]
-    if np.isclose(r, 0.0):
-        theta_deg = 90.0
-    elif abs(1 - r * r) < _RING_TOL:
-        theta_deg = -45 + 135 * metrics["VS"]
-    elif r < 1:
-        theta_deg = -45 + 135 * np.log(metrics["CC"]) / np.log(1 - r * r)
-    elif r < np.sqrt(2):
-        theta_deg = -45 + 135 * np.log(-metrics["CC"]) / np.log(r * r - 1)
-    else:
-        theta_deg = 90.0
-    if not np.isfinite(theta_deg):
-        raise ValueError(
-            f"marker angle is not finite: CC={metrics['CC']!r} is inconsistent with "
-            f"URMSD/SDQ={r!r} (CC must be > 0 where URMSD/SDQ < 1, and < 0 where > 1)"
-        )
-    if getattr(ax, _OUTER_RING_ATTR, None) is False and r * r - 1 >= _RING_TOL:
-        raise ValueError(
-            f"CC={metrics['CC']!r} < 0 is outside a diagram without the outer ring; pass the "
-            "metrics for all markersticks to make_fig_axes(), or use "
-            "make_fig_axes(..., outer_ring=True)"
-        )
-    if metrics["MSD"] < metrics["OSD"]:  # mirror into the left half
-        theta_deg = 225 - (theta_deg + 45)
-    theta = np.deg2rad(theta_deg)
-    # stick: tangent to the circle at the marker, length |MB/SDQ|, clockwise if MB/SDQ > 0
-    x0 = r * np.cos(theta)
-    y0 = r * np.sin(theta)
-    tx = -np.sin(theta)
-    ty = np.cos(theta)
-    stick_len = -metrics["MBonSDQ"]
-    x1 = x0 + stick_len * tx
-    y1 = y0 + stick_len * ty
-    r_end = np.sqrt(x1**2 + y1**2)
-    theta_end = np.angle(x1 + y1 * 1j)
     return _draw_markerstick(
         ax,
-        (theta, r),
-        (theta_end, r_end),
-        theta_deg - 90,
-        metrics['MBonSDQ'] < 0,
+        (geom.theta, geom.r),
+        (geom.theta_end, geom.r_end),
+        geom.rotation_deg,
+        geom.mb_negative,
         markerstick_style,
         label_dicts,
     )
+
+
+def add_markersticks(
+    ax: Any,
+    metrics: Sequence[Mapping[str, Any]] | Mapping[str, Mapping[str, Any]],
+    *,
+    markerstick_style: dict[str, Any] | None = None,
+    label_info: Sequence[str | dict[str, Any] | list[dict[str, Any]] | None] | None = None,
+    color_by: str | Sequence[float] | None = None,
+    color_label: str | None = None,
+    cmap: str | Colormap = 'brightovergray',
+    color_steps: int | bool | None = None,
+    vmin: float | None = None,
+    vmax: float | None = None,
+    norm: Normalize | None = None,
+    colorbar: bool = True,
+    cax: Any | None = None,
+    colorbar_kwargs: dict[str, Any] | None = None,
+) -> MarkerSticks:
+    """
+    Add multiple markersticks to polar axes, optionally colored by a variable with a colorbar.
+
+    Args:
+        ax: Polar axes (e.g. from make_fig_axes()).
+        metrics: Sequence of calculate_metrics() dicts, or a {label: metrics_dict} mapping.
+            When a mapping is passed and label_info is None, its keys are used as default text
+            labels (pass label_info=[None] * len(metrics) or list(metrics.values()) to omit
+            labels).
+        markerstick_style: Optional style dict applied to every markerstick (see
+            add_markerstick()). With color_by, each stick's mapped RGBA color overrides 'color'
+            (pass 'filled': True to also fill the marker face with that color).
+        label_info: Optional sequence with one entry per markerstick: a string (shorthand for
+            {'text': s}), a label dict, a list of label dicts, or None.
+        color_by: Optional variable to color markersticks by: a metrics dict key (e.g. 'DIAS',
+            'CC') or a sequence of numeric values of the same length as metrics. Non-finite
+            values emit a UserWarning and are drawn in 'black'.
+        color_label: Label for the colorbar; defaults to color_by when it is a metric key string.
+        cmap: 'brightovergray' (default), 'brightovergray_colorblindfriendlier' (both also
+            accept a '_r' suffix), any matplotlib colormap name, any colorcet name if colorcet
+            is installed (e.g. 'fire', 'bmy', 'cet_rainbow'), or a Colormap instance.
+        color_steps: None (default) for continuous colors; True for as many equal steps from
+            vmin to vmax as the MSD/OSD grayscale bar has boxes (20 by default, and on a
+            Taylor diagram); or the number of steps (e.g. 5 to 7 works well with
+            'brightovergray_colorblindfriendlier'). Cannot be combined with norm.
+        vmin: Lower bound of the color scale; defaults to the minimum finite value of color_by.
+            Cannot be combined with norm.
+        vmax: Upper bound of the color scale; defaults to the maximum finite value of color_by.
+            Cannot be combined with norm.
+        norm: Optional matplotlib Normalize instance (e.g. BoundaryNorm, TwoSlopeNorm). Cannot be
+            combined with vmin, vmax, or color_steps.
+        colorbar: Whether to attach a colorbar when color_by is given (default True). Set to
+            False on subsequent calls that share the same color scale (warns if the scale
+            differs from an existing colorbar on ax).
+        cax: Optional Axes into which to draw the colorbar. By default a horizontal colorbar is
+            placed below the MSD/OSD grayscale bar, matching the markersticks' alpha.
+        colorbar_kwargs: Optional extra keyword arguments passed to fig.colorbar().
+
+    Returns:
+        MarkerSticks(markersticks, mappable, colorbar): list of MarkerStick results (one per
+        metrics dict), the ScalarMappable (or None if color_by is None), and the Colorbar (or
+        None if color_by is None or colorbar=False).
+
+    Raises:
+        TypeError: metrics, label_info or color_by has an invalid type.
+        ValueError: lengths do not match, metrics are invalid or outside the diagram, norm is
+            combined with vmin/vmax/color_steps, or color_steps/color limits are invalid.
+        KeyError: color_by is a string key missing from a metrics dict.
+    """
+    return _add_markersticks_bulk(
+        ax,
+        metrics,
+        add_single=add_markerstick,
+        validate_single=lambda m: markerstick_geometry(
+            m, outer_ring=getattr(ax, _OUTER_RING_ATTR, None)
+        ),
+        markerstick_style=markerstick_style,
+        label_info=label_info,
+        color_spec=(color_by, color_label, cmap, vmin, vmax, norm, color_steps),
+        cb_spec=(colorbar, cax, colorbar_kwargs),
+    )
+
+
+def _coerce_bulk_label_info(
+    label_info: Sequence[str | dict[str, Any] | list[dict[str, Any]] | None] | None,
+    n_items: int,
+) -> list[dict[str, Any] | list[dict[str, Any]] | None]:
+    if label_info is None:
+        return [None] * n_items
+    if isinstance(label_info, (str, bytes)) or not isinstance(label_info, (Sequence, np.ndarray)):
+        raise TypeError(
+            'label_info must be None or a sequence of strings, dicts, lists of dicts, or None; '
+            f'got {type(label_info).__name__}'
+        )
+    if len(label_info) != n_items:
+        raise ValueError(
+            f'label_info length ({len(label_info)}) must match metrics length ({n_items})'
+        )
+    coerced: list[dict[str, Any] | list[dict[str, Any]] | None] = []
+    for item in label_info:
+        spec = {'text': item} if isinstance(item, str) else item
+        # validate upfront so bad label specs fail before drawing any markerstick
+        _label_dicts(spec)
+        coerced.append(spec)
+    return coerced
+
+
+def _n_color_steps(ax: Any, color_steps: int | bool | None) -> int | None:
+    """Number of color steps, or None for continuous colors (see add_markersticks())."""
+    if color_steps is None or (isinstance(color_steps, (bool, np.bool_)) and not color_steps):
+        return None
+    if isinstance(color_steps, (bool, np.bool_)):
+        gs_ax = getattr(ax, _GRAYSCALE_BAR_AX_ATTR, None)
+        return 20 if gs_ax is None else len(gs_ax.get_xticks()) - 1
+    if not isinstance(color_steps, (int, np.integer)) or color_steps < 1:
+        raise ValueError(f'color_steps must be None, True or an int >= 1, got {color_steps!r}')
+    return int(color_steps)
+
+
+def _resolve_mappable(
+    color_by: str | Sequence[float],
+    metrics_list: Sequence[Mapping[str, Any]],
+    *,
+    color_label: str | None,
+    cmap: str | Colormap,
+    vmin: float | None,
+    vmax: float | None,
+    norm: Normalize | None,
+    n_steps: int | None,
+) -> tuple[np.ndarray, ScalarMappable, str | None]:
+    if norm is not None and (vmin is not None or vmax is not None):
+        raise ValueError('Cannot pass vmin or vmax together with norm')
+    if norm is not None and n_steps is not None:
+        raise ValueError('Cannot pass color_steps together with norm')
+    values, inferred_label = extract_color_values(color_by, metrics_list)
+    cmap_obj = resolve_cmap(cmap)
+    if norm is None:
+        lo, hi = resolve_color_limits(values, vmin=vmin, vmax=vmax)
+        norm_obj: Normalize = Normalize(vmin=lo, vmax=hi)
+        if n_steps is not None:
+            if lo == hi:
+                pad = 0.1 if lo == 0.0 else 0.1 * abs(lo)
+                lo, hi = lo - pad, hi + pad
+            norm_obj = BoundaryNorm(np.linspace(lo, hi, n_steps + 1), n_steps, clip=True)
+            colors = cmap_obj(np.linspace(0, 1, n_steps))
+            cmap_obj = ListedColormap(colors, name=f'{cmap_obj.name}_{n_steps}')
+    else:
+        norm_obj = norm
+    mappable = ScalarMappable(norm=norm_obj, cmap=cmap_obj)
+    mappable.set_array(values)
+    title = color_label if color_label is not None else inferred_label
+    return values, mappable, title
+
+
+def _scale_signature(mappable: ScalarMappable) -> tuple[Any, ...]:
+    norm = mappable.norm
+    bounds = getattr(norm, 'boundaries', None)
+    bounds = None if bounds is None else tuple(bounds)
+    return (mappable.cmap.name, type(norm), norm.vmin, norm.vmax, bounds)
+
+
+def _colorbar_signature(mappable: ScalarMappable, label: str | None) -> tuple[Any, ...]:
+    return (*_scale_signature(mappable), label)
+
+
+def _auto_colorbar_rect(
+    ax: Any, fig: Any, fontsize: float
+) -> tuple[float, float, float, float] | None:
+    fig_w, fig_h = fig.get_size_inches()
+    scale = fontsize / 10.0
+    cb_h_in = 0.18 * scale
+    gs_ax = getattr(ax, _GRAYSCALE_BAR_AX_ATTR, None)
+    if gs_ax is not None:
+        gs_pos = gs_ax.get_position()
+        gap_in = 0.72 * scale
+        cb_y0_in = max(0.55 * scale, gs_pos.y0 * fig_h - gap_in - cb_h_in)
+        return (gs_pos.x0, cb_y0_in / fig_h, gs_pos.width, cb_h_in / fig_h)
+    taylor_opts = getattr(ax, '_mmd_taylor_options', None)
+    if taylor_opts is not None:
+        ax_pos = ax.get_position()
+        if taylor_opts.get('left_quadrant'):
+            box_bottom_in = ax_pos.y0 * fig_h + 0.25 * (ax_pos.width * fig_w)
+        else:
+            box_bottom_in = ax_pos.y0 * fig_h
+        gap_in = 0.78 * scale
+        cb_y0_in = max(0.45 * scale, box_bottom_in - gap_in - cb_h_in)
+        cb_w = 0.80 * ax_pos.width
+        cb_x0 = ax_pos.x0 + 0.5 * (ax_pos.width - cb_w)
+        return (cb_x0, cb_y0_in / fig_h, cb_w, cb_h_in / fig_h)
+    return None
+
+
+def _attach_colorbar(
+    ax: Any,
+    mappable: ScalarMappable,
+    label: str | None,
+    *,
+    cax: Any | None,
+    colorbar_kwargs: dict[str, Any] | None,
+) -> Colorbar:
+    fig = ax.get_figure()
+    fontsize = float(getattr(ax, _FONTSIZE_ATTR, LABEL_FONTSIZE))
+    cb_kwargs = dict(colorbar_kwargs) if colorbar_kwargs else {}
+
+    if cax is not None:
+        cb = fig.colorbar(mappable, cax=cax, **cb_kwargs)
+    else:
+        sig = _colorbar_signature(mappable, label)
+        prev = getattr(ax, _COLORBAR_ATTR, None)
+        if prev is not None:
+            prev_sig, prev_cb = prev
+            if prev_sig == sig and prev_cb.ax in fig.axes:
+                return prev_cb
+            warnings.warn(
+                'Replacing existing colorbar on ax with a different color scale; '
+                'pass colorbar=False or cax=... to control multiple colorbars',
+                UserWarning,
+                stacklevel=4,
+            )
+            if prev_cb.ax in fig.axes:
+                prev_cb.remove()
+
+        rect = _auto_colorbar_rect(ax, fig, fontsize)
+        if rect is not None:
+            cb_ax = fig.add_axes(rect, zorder=0)
+            cb_kwargs.setdefault('orientation', 'horizontal')
+            cb = fig.colorbar(mappable, cax=cb_ax, **cb_kwargs)
+        else:
+            cb_kwargs.setdefault('orientation', 'horizontal')
+            cb_kwargs.setdefault('pad', 0.10)
+            cb_kwargs.setdefault('fraction', 0.04)
+            cb = fig.colorbar(mappable, ax=ax, **cb_kwargs)
+        setattr(ax, _COLORBAR_ATTR, (sig, cb))
+
+    cb.ax.tick_params(labelsize=fontsize)
+    if label:
+        if cb.orientation == 'horizontal':
+            cb.ax.set_title(label, fontsize=fontsize)  # above the bar, as for MSD/OSD
+        else:
+            cb.set_label(label, fontsize=fontsize)
+    return cb
+
+
+def _add_markersticks_bulk(
+    ax: Any,
+    metrics: Sequence[Mapping[str, Any]] | Mapping[str, Mapping[str, Any]],
+    *,
+    add_single: Callable[..., MarkerStick],
+    validate_single: Callable[[Mapping[str, Any]], Any],
+    markerstick_style: dict[str, Any] | None,
+    label_info: Sequence[str | dict[str, Any] | list[dict[str, Any]] | None] | None,
+    color_spec: tuple[
+        str | Sequence[float] | None,
+        str | None,
+        str | Colormap,
+        float | None,
+        float | None,
+        Normalize | None,
+        int | bool | None,
+    ],
+    cb_spec: tuple[bool, Any | None, dict[str, Any] | None],
+) -> MarkerSticks:
+    color_by, color_label, cmap, vmin, vmax, norm, color_steps = color_spec
+    colorbar, cax, colorbar_kwargs = cb_spec
+    metrics_list, dict_keys = normalize_metrics_input(metrics)
+    effective_labels = dict_keys if (label_info is None and dict_keys is not None) else label_info
+    coerced_labels = _coerce_bulk_label_info(effective_labels, len(metrics_list))
+
+    color_vals: np.ndarray | None = None
+    mappable: ScalarMappable | None = None
+    cb_label: str | None = None
+    if color_by is not None:
+        color_vals, mappable, cb_label = _resolve_mappable(
+            color_by,
+            metrics_list,
+            color_label=color_label,
+            cmap=cmap,
+            vmin=vmin,
+            vmax=vmax,
+            norm=norm,
+            n_steps=_n_color_steps(ax, color_steps),
+        )
+
+    # validate every metrics dict before drawing any artists
+    for m in metrics_list:
+        validate_single(m)
+
+    if color_vals is not None:
+        bad_mask = ~np.isfinite(color_vals)
+        if np.any(bad_mask):
+            warnings.warn(
+                f'{int(bad_mask.sum())} non-finite value(s) in color_by; '
+                f'drawing in {_MISSING_COLOR!r}',
+                UserWarning,
+                stacklevel=3,
+            )
+
+    base_style = dict(markerstick_style) if markerstick_style is not None else {}
+    drawn: list[MarkerStick] = []
+    for i, m in enumerate(metrics_list):
+        if mappable is not None and color_vals is not None:
+            color_val = (
+                mappable.to_rgba(color_vals[i]) if np.isfinite(color_vals[i]) else _MISSING_COLOR
+            )
+            stick_style = {**base_style, 'color': color_val}
+        else:
+            stick_style = dict(base_style) if base_style else None
+        drawn.append(
+            add_single(ax, m, markerstick_style=stick_style, label_info=coerced_labels[i])
+        )
+
+    cb: Colorbar | None = None
+    if mappable is not None and len(metrics_list) > 0:
+        if colorbar:
+            cb_kwargs = {'alpha': drawn[0].marker.get_alpha(), **(colorbar_kwargs or {})}
+            cb = _attach_colorbar(ax, mappable, cb_label, cax=cax, colorbar_kwargs=cb_kwargs)
+        else:
+            prev = getattr(ax, _COLORBAR_ATTR, None)
+            if prev is not None:
+                prev_sig, prev_cb = prev
+                if prev_cb.ax in ax.get_figure().axes and prev_sig[:-1] != _scale_signature(
+                    mappable
+                ):
+                    warnings.warn(
+                        'color scale with colorbar=False does not match the existing colorbar '
+                        'on ax; pass matching vmin/vmax (or norm), cmap, and color_steps so the '
+                        'colorbar applies to both groups',
+                        UserWarning,
+                        stacklevel=3,
+                    )
+
+    return MarkerSticks(markersticks=drawn, mappable=mappable, colorbar=cb)
 
 
 def _draw_markerstick(
@@ -441,6 +735,7 @@ def _resolve_markerstick_style(
         }
     )
     style = markerstick_style.copy() if markerstick_style else {}
+    filled = bool(style.pop('filled', False))
     explicit_marker_ov: dict[str, Any] = (
         style.pop('marker', {}) if isinstance(style.get('marker'), dict) else {}
     )
@@ -458,6 +753,8 @@ def _resolve_markerstick_style(
         else:
             marker_props[k] = v
             stick_props[k] = v
+    if filled and 'facecolors' not in marker_props:
+        marker_props['facecolors'] = shared_color
     marker_props.update(explicit_marker_ov)
     stick_props.update(explicit_stick_ov)
     if 'markersize' in marker_props and 's' not in marker_props:

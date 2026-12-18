@@ -1,27 +1,20 @@
-"""Markersticks on the Taylor diagram: add_markerstick()."""
+"""Markersticks on the Taylor diagram: add_markerstick(), add_markersticks()."""
 
 import warnings
+from collections.abc import Mapping, Sequence
 from typing import Any
 
-import numpy as np
+from matplotlib.colors import Colormap, Normalize
 
-from ...markerstick import _RING_TOL, MarkerStick, _draw_markerstick, _label_dicts
+from ..._geometry import taylor_markerstick_geometry
+from ...markerstick import (
+    MarkerStick,
+    MarkerSticks,
+    _add_markersticks_bulk,
+    _draw_markerstick,
+    _label_dicts,
+)
 from .axes import _OPTIONS_ATTR
-
-_REQUIRED = {
-    'MSD',
-    'OSD',
-    'CC',
-    'RMSD',
-    'URMSD',
-    'MB',
-    'n',
-    'ddof',
-    'MSDonOSD',
-    'RMSDonOSD',
-    'URMSDonOSD',
-    'MBonOSD',
-}
 
 
 def add_markerstick(
@@ -76,32 +69,14 @@ def add_markerstick(
     options = getattr(ax, _OPTIONS_ATTR, None)
     if options is None:
         raise ValueError("ax must be the polar axes returned by taylor.make_fig_axes()")
-    missing = _REQUIRED - set(metrics.keys())
-    if missing:
-        raise ValueError(f'Missing metrics: {missing}')
-    if metrics['ddof'] not in (0, 1):
-        raise ValueError(f"metrics['ddof'] must be 0 or 1, got {metrics['ddof']!r}")
-    f = metrics['n'] / (metrics['n'] - metrics['ddof'])
-    k = metrics['MSDonOSD']
-    consistency_pairs = (
-        (metrics['RMSDonOSD'] ** 2, metrics['URMSDonOSD'] ** 2 / f + metrics['MBonOSD'] ** 2),
-        (metrics['URMSDonOSD'] ** 2, k**2 + 1 - 2 * k * metrics['CC']),
-        *(
-            (metrics[f'{key}onOSD'] * metrics['OSD'], metrics[key])
-            for key in ('MSD', 'RMSD', 'URMSD', 'MB')
-        ),
+    label_dicts = _label_dicts(label_info)
+    geom = taylor_markerstick_geometry(
+        metrics,
+        left_quadrant=options['left_quadrant'],
+        normalized=options['normalized'],
+        star_r=options['star_r'],
+        patternonly=options['patternonly'],
     )
-    if any(not np.isclose(a, b) for a, b in consistency_pairs):
-        raise ValueError(
-            'Inconsistent metrics: must satisfy (RMSD/OSD)² = (URMSD/OSD)²/f + (MB/OSD)² '
-            '(f = n/(n-ddof)), (URMSD/OSD)² = (MSD/OSD)² + 1 - 2*(MSD/OSD)*CC, and '
-            'XonOSD = X/OSD for X = MSD, RMSD, URMSD, MB'
-        )
-    if options['patternonly'] and metrics['MBonOSD'] != 0:
-        raise ValueError(
-            "the diagram is pattern-only (make_fig_axes(patternonly=True)) but metrics has "
-            "MB != 0; compute them with calculate_metrics(..., patternonly=True)"
-        )
     if not options['patternonly'] and metrics['MBonOSD'] == 0:
         warnings.warn(
             "metrics has MB = 0 (as from calculate_metrics(patternonly=True)), so there is no "
@@ -109,44 +84,96 @@ def add_markerstick(
             UserWarning,
             stacklevel=2,
         )
-    label_dicts = _label_dicts(label_info)
-    cc = metrics['CC']
-    if not options['left_quadrant'] and cc < -_RING_TOL:
-        raise ValueError(
-            f"CC={cc!r} < 0 is outside a diagram without the left quadrant; pass the metrics for "
-            "all markersticks to make_fig_axes(), or use make_fig_axes(..., left_quadrant=True)"
-        )
-    if options['normalized']:
-        r, mb = metrics['MSDonOSD'], metrics['MBonOSD']
-    else:
-        if not np.isclose(metrics['OSD'], options['osd']):
-            raise ValueError(
-                f"metrics['OSD']={metrics['OSD']!r} differs from the diagram's "
-                f"osd={options['osd']!r}"
-            )
-        r, mb = metrics['MSD'], metrics['MB']
-    star_r = options['star_r']
-    if r > options['r_max'] * (1 + 1e-9):
+    if geom.r > options['r_max'] * (1 + 1e-9):
         warnings.warn(
-            f"marker at radius {r:.3g} is beyond r_max={options['r_max']:g}; re-run "
+            f"marker at radius {geom.r:.3g} is beyond r_max={options['r_max']:g}; re-run "
             "make_fig_axes() and pass a larger r_max value",
             UserWarning,
             stacklevel=2,
         )
-
-    # marker position; unit vector (ex, ey) from the star to the marker
-    theta = np.arccos(np.clip(cc, -1.0, 1.0))
-    x0, y0 = r * np.cos(theta), r * np.sin(theta)
-    d = np.hypot(x0 - star_r, y0)
-    ex, ey = (0.0, 1.0) if np.isclose(d / star_r, 0.0) else ((x0 - star_r) / d, y0 / d)
-    # stick: tangent to the circle about the star, clockwise about it if MB > 0
-    x1, y1 = x0 + mb * ey, y0 - mb * ex
     return _draw_markerstick(
         ax,
-        (theta, r),
-        (np.arctan2(y1, x1), np.hypot(x1, y1)),
-        np.degrees(np.arctan2(ey, ex)) - 90,
-        mb < 0,
+        (geom.theta, geom.r),
+        (geom.theta_end, geom.r_end),
+        geom.rotation_deg,
+        geom.mb_negative,
         markerstick_style,
         label_dicts,
+    )
+
+
+def add_markersticks(
+    ax: Any,
+    metrics: Sequence[Mapping[str, Any]] | Mapping[str, Mapping[str, Any]],
+    *,
+    markerstick_style: dict[str, Any] | None = None,
+    label_info: Sequence[str | dict[str, Any] | list[dict[str, Any]] | None] | None = None,
+    color_by: str | Sequence[float] | None = None,
+    color_label: str | None = None,
+    cmap: str | Colormap = 'brightovergray',
+    color_steps: int | bool | None = None,
+    vmin: float | None = None,
+    vmax: float | None = None,
+    norm: Normalize | None = None,
+    colorbar: bool = True,
+    cax: Any | None = None,
+    colorbar_kwargs: dict[str, Any] | None = None,
+) -> MarkerSticks:
+    """
+    Add multiple markersticks to a Taylor diagram, optionally colored by a variable with a
+    colorbar.
+
+    Args:
+        ax: Polar axes from taylor.make_fig_axes().
+        metrics: Sequence of taylor.calculate_metrics() dicts, or a {label: metrics_dict} mapping.
+            When a mapping is passed and label_info is None, its keys are used as default text
+            labels (pass label_info=[None] * len(metrics) or list(metrics.values()) to omit
+            labels).
+        markerstick_style: Optional style dict applied to every markerstick (as in the top-level
+            add_markersticks()).
+        label_info: Optional sequence with one entry per markerstick: a string (shorthand for
+            {'text': s}), a label dict, a list of label dicts, or None.
+        color_by: Optional variable to color markersticks by: a metrics dict key or a sequence
+            of numeric values of the same length as metrics. Non-finite values emit a UserWarning
+            and are drawn in 'black'.
+        color_label: Label for the colorbar; defaults to color_by when it is a metric key string.
+        cmap: 'brightovergray' (default), 'brightovergray_colorblindfriendlier' (both also
+            accept a '_r' suffix), any matplotlib colormap name, any colorcet name if colorcet
+            is installed (e.g. 'fire', 'bmy', 'cet_rainbow'), or a Colormap instance.
+        color_steps: None (default) for continuous colors; True for 20 equal steps from vmin to
+            vmax; or the number of steps (e.g. 5 to 7 works well with
+            'brightovergray_colorblindfriendlier'). Cannot be combined with norm.
+        vmin: Lower bound of the color scale; cannot be combined with norm.
+        vmax: Upper bound of the color scale; cannot be combined with norm.
+        norm: Optional matplotlib Normalize instance; cannot be combined with vmin, vmax, or
+            color_steps.
+        colorbar: Whether to attach a colorbar when color_by is given (default True). Set to
+            False on subsequent calls that share the same color scale (warns if the scale
+            differs from an existing colorbar on ax).
+        cax: Optional Axes into which to draw the colorbar. By default a horizontal colorbar is
+            placed below the Taylor diagram's horizontal axis titles, matching the markersticks'
+            alpha.
+        colorbar_kwargs: Optional extra keyword arguments passed to fig.colorbar().
+
+    Returns:
+        MarkerSticks(markersticks, mappable, colorbar), as the top-level add_markersticks().
+    """
+    options = getattr(ax, _OPTIONS_ATTR, None)
+    if options is None:
+        raise ValueError("ax must be the polar axes returned by taylor.make_fig_axes()")
+    return _add_markersticks_bulk(
+        ax,
+        metrics,
+        add_single=add_markerstick,
+        validate_single=lambda m: taylor_markerstick_geometry(
+            m,
+            left_quadrant=options['left_quadrant'],
+            normalized=options['normalized'],
+            star_r=options['star_r'],
+            patternonly=options['patternonly'],
+        ),
+        markerstick_style=markerstick_style,
+        label_info=label_info,
+        color_spec=(color_by, color_label, cmap, vmin, vmax, norm, color_steps),
+        cb_spec=(colorbar, cax, colorbar_kwargs),
     )

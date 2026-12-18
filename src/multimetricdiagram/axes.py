@@ -9,9 +9,20 @@ from matplotlib.markers import MarkerStyle
 from matplotlib.ticker import FuncFormatter
 from matplotlib.transforms import Affine2D
 
+from ._geometry import R_MAX_BY_OUTER_RING as _R_MAX
+from ._geometry import cc as _cc
+from ._geometry import fmt_tick_k as _fmt_tick_k
+from ._geometry import msd_on_osd_ticks
+from ._geometry import resolve_outer_ring as _outer_ring
+from ._geometry import vd as _vd
 from ._text import text_polar
 from .labels import _OBSTACLE_GID
-from .markerstick import _OUTER_RING_ATTR, _RING_TOL, _marker_centroid
+from .markerstick import (
+    _FONTSIZE_ATTR,
+    _GRAYSCALE_BAR_AX_ATTR,
+    _OUTER_RING_ATTR,
+    _marker_centroid,
+)
 
 
 def make_fig_axes(
@@ -237,31 +248,12 @@ def make_fig_axes(
     artists.update(
         _draw_msdosd_grayscale_bar(fig, vdcc_rect, gmap, fontsize, grid_info, vdcc_info)
     )
+    setattr(ax_polar, _GRAYSCALE_BAR_AX_ATTR, artists["grayscale_bar_ax"])
+    setattr(ax_polar, _FONTSIZE_ATTR, fontsize)
 
     if return_artists:
         return fig, ax_polar, ax_legend, artists
     return fig, ax_polar, ax_legend
-
-
-def _outer_ring(outer_ring, metrics):
-    """Whether to draw the outer ring: outer_ring as given (True or False), or for None, True if
-    metrics is empty or any dict has CC < 0 (by more than rounding), else False; after checking
-    both (see make_fig_axes() Raises)."""
-    if not isinstance(metrics, (list, tuple)) or any(
-        not isinstance(m, dict) or 'CC' not in m for m in metrics
-    ):
-        raise ValueError(
-            "metrics must be a list or tuple of calculate_metrics() dicts (with 'CC'); "
-            "use [] for a blank diagram"
-        )
-    if outer_ring is None:
-        return not metrics or any(m['CC'] < -_RING_TOL for m in metrics)
-    # check the type, not the value: 1 == True and 0 == False
-    if not isinstance(outer_ring, (bool, np.bool_)):
-        raise ValueError(  # noqa: TRY004 (ValueError is documented and tested)
-            f"outer_ring must be None (automatic), True or False, got {outer_ring!r}"
-        )
-    return bool(outer_ring)
 
 
 def _check_axes_sizes(
@@ -285,45 +277,11 @@ def _check_axes_sizes(
         )
 
 
-_R_MAX = {False: 1.0, True: np.sqrt(2)}  # outer radius of the diagram, by outer_ring
-
-
 def _radius_scale(r_max):
     """Factor for radii and lengths set for a diagram with the outer ring, to keep their place on
     the page without it. It only adjusts radii for whether the outer ring is drawn; it is not a
     page or font size scale."""
     return r_max / _R_MAX[True]
-
-
-def _vd(theta_deg, r):
-    """|VD| = 1 - VS at diagram position (theta in degrees, r = URMSD/SDQ)."""
-    # singular on r = 1 (CC = 0 there, so VS is not encoded); the white unit circle, or
-    # without the outer ring the outer boundary, covers it
-    alpha = np.abs((theta_deg - 90.0) / 135.0)
-    base = np.abs(1 - r**2)
-    return 1 - base**alpha
-
-
-def _cc(theta_deg, r):
-    """CC at diagram position (theta in degrees, r = URMSD/SDQ)."""
-    base = np.abs(1 - r**2)
-    alpha = np.where(theta_deg <= 90.0, (theta_deg + 45.0) / 135.0, (225.0 - theta_deg) / 135.0)
-    val = base**alpha
-    return np.where(r <= 1, val, -val)
-
-
-def _fmt_tick_k(k):
-    """Grayscale bar tick label for MSD/OSD ratio k: '∞', or 3 - (integer digits) decimals,
-    min 0."""
-    if np.isinf(k):
-        return "∞"
-
-    def decimals_for(x):
-        return max(0, 3 - max(1, len(str(int(abs(x))))))
-
-    # count integer digits after rounding, which can add one (9.996 -> 10.0, not 10.00)
-    decimals = decimals_for(round(float(k), decimals_for(k)))
-    return f"{k:.{decimals}f}"
 
 
 def _draw_polar_grid_and_reference_lines(ax_polar, r_max, fontsize, grid_info, n_unit_circle_pts):
@@ -769,12 +727,7 @@ def _draw_msdosd_grayscale_bar(fig, rect, gmap, fontsize, grid_info, vdcc_info):
     ax_vdcc.set_xlim(0.0, 1.0)
 
     # tick labels: MSD/OSD ratio k at each |VD| step, solving VS = 2k/(1 + k²) (k >= 1 right)
-    vs_steps = 1.0 - vd_steps
-    with np.errstate(divide='ignore', invalid='ignore'):
-        k_right = np.where(vs_steps == 0.0, np.inf, (1.0 + np.sqrt(1.0 - vs_steps**2)) / vs_steps)
-    k_left = (1.0 / k_right)[::-1]
-    tick_x = np.concatenate((x_left, x_right[1:]))
-    tick_k = np.concatenate((k_left, k_right[1:]))
+    tick_x, tick_k = msd_on_osd_ticks(vd_steps)
 
     ax_vdcc.set_xticks(tick_x)
     ax_vdcc.set_xticklabels([_fmt_tick_k(k) for k in tick_k], rotation=45, fontsize=fontsize)

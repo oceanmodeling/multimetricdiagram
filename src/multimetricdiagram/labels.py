@@ -11,6 +11,8 @@ import numpy as np
 from matplotlib.lines import Line2D
 from matplotlib.transforms import Affine2D
 
+from .markerstick import MarkerSticks
+
 _LEADER_GID = 'multimetricdiagram-leader'  # marks leader lines, so a repeat call can replace them
 _OBSTACLE_GID = 'multimetricdiagram-obstacle'  # fixed artists that labels avoid
 _RINGS = 12  # rings of candidate spots around a marker, from min_distance to max_distance
@@ -68,7 +70,8 @@ def adjust_markerstick_labels(
 
     Args:
         ax: The polar axes all add_markerstick() calls used.
-        markerstick_results: List of add_markerstick() return values, one per call:
+        markerstick_results: List of add_markerstick() return values (one per call), a
+            MarkerSticks result from add_markersticks(), or a list combining both:
                 results = []
                 for ...:
                     results.append(add_markerstick(ax, metrics, ...))
@@ -102,9 +105,19 @@ def adjust_markerstick_labels(
         if line.get_gid() == _LEADER_GID:
             line.remove()
 
+    if isinstance(markerstick_results, MarkerSticks):
+        flat_results = list(markerstick_results.markersticks)
+    else:
+        flat_results = []
+        for item in markerstick_results:
+            if isinstance(item, MarkerSticks):
+                flat_results.extend(item.markersticks)
+            else:
+                flat_results.append(item)
+
     stick_thetas, stick_rs, stick_markers, stick_lines = [], [], [], []
     labels, label_stick_idx = [], []
-    for stick_idx, (marker_artist, stick_line, labels_artists) in enumerate(markerstick_results):
+    for stick_idx, (marker_artist, stick_line, labels_artists) in enumerate(flat_results):
         theta, r = marker_artist.get_offsets()[0]
         stick_thetas.append(float(theta))
         stick_rs.append(float(r))

@@ -13,6 +13,9 @@ Main functions (`import multimetricdiagram as mmd`):
 `add_markerstick()`
 : Add markerstick to polar axes, metrics for a model-observation pair
 
+`add_markersticks()`
+: Add multiple markersticks at once, optionally colored by a variable with a colorbar
+
 `adjust_markerstick_labels()`
 : Reposition markerstick labels to minimize overlap
 
@@ -54,6 +57,8 @@ The `**overrides` are settings that replace the defaults: `figsize_inch`, `margi
 
 Background elements of the plot are all in black/white or grayscale, including the main polar axes with shading to indicate MSD/OSD values and white contours to indicate CC values, and the MSD/OSD grayscale bar key at the bottom below the polar axes. This is intentional, such that the markersticks that indicate model-observation comparisons can be colored so they are more easily distinguished against the background. Using black or gray markersticks is possible but not recommended.
 
+To color a group of markersticks by a metric key (e.g. `color_by='DIAS'`) or an additional numeric variable (e.g. station depth), use `add_markersticks()` with `color_by`, `color_label`, `cmap`, `color_steps`, `vmin`, `vmax` (or `norm`). Two built-in colormaps avoid pale yellows and greens so thin, transparent markersticks stay legible over the gray shading: `'brightovergray'` (the default) and `'brightovergray_colorblindfriendlier'` (which works well with `color_steps=5` to `7`). Any matplotlib colormap name, any `colorcet` colormap name (if `colorcet` is installed, e.g. `'fire'`, `'bmy'`, `'cet_rainbow'`), or a `Colormap` instance is also accepted, and `color_steps=True` matches the number of boxes in the `MSD/OSD` grayscale bar (20 by default). A horizontal colorbar is placed automatically below the `MSD/OSD` grayscale bar (or below the horizontal axis titles on a Taylor diagram) with its label above the bar and the same transparency as the markersticks, and can be customized via `cax` and `colorbar_kwargs` or suppressed on subsequent groups sharing the same scale with `colorbar=False` (see [Ex 6](examples.md#ex-6-color-markersticks-by-an-additional-variable)).
+
 ### Figure Sizing, Layout & DPI
 
 The plot layout, spacing of graphical elements, and default fontsizes are tailored to work well for the default figure size of a full 8.5×11 inch page (US standard), with 1" margins at top and bottom and 0.5" left and right margins. In order to allow for multiple model-observation pairs to be presented on the diagram such that all remain legible, the plot elements nearly always will require most of the full page, to allow the polar axes to be sufficiently large. Changing the figure size, for example making it smaller by ~50% such that more than one multimetric diagram could be arranged on a single page, may yield legible results for simple cases with few model-observation pairs; however if attempting this be aware that it will mean some background elements are less legible and/or overlap, and will require some potentially extensive fine-tuning.
@@ -74,12 +79,14 @@ Matplotlib's own built-in legend functions (e.g. `ax.legend()`, `fig.legend()`) 
 
 ```text
 src/multimetricdiagram/
-    __init__.py      public API: the five main functions, plus text_polar()
+    __init__.py      public API: the six main functions, plus text_polar()
     metrics.py       calculate_metrics()
     axes.py          make_fig_axes()
-    markerstick.py   add_markerstick(), _resolve_markerstick_style()
+    markerstick.py   add_markerstick(), add_markersticks(), _resolve_markerstick_style()
     labels.py        adjust_markerstick_labels() and geometry helpers
     legend.py        add_labeledmarker_legend() and label-position helpers
+    _geometry.py     shared non-drawing geometry, validation, and color-value helpers
+    _colormaps.py    built-in colormaps for color_by ('brightovergray', colorblind-friendlier)
     _text.py         text_polar() (helper; also public)
     _defaults.py     shared default style values
     alt/             other material, including Taylor diagrams (multimetricdiagram.alt.taylor)
@@ -91,6 +98,13 @@ Outside `src/`, `usage_examples/` holds the runnable usage examples and `docs/` 
 
 Grouped by module; see [Package Layout](#package-layout).
 
+- **`_geometry.py`**
+    - `markerstick_geometry()`, `taylor_markerstick_geometry()` — Polar/Cartesian marker and stick endpoints, rotation angles, and `outer_ring`/`left_quadrant` checks; used by `markerstick`, `alt.taylor.markerstick`.
+    - `resolve_outer_ring()`, `resolve_left_quadrant()`, `check_patternonly_metrics()`, `resolve_taylor_scale()`, `auto_taylor_r_max()`, `nice_radius_ticks()` — Automatic diagram-extent and scale validation; used by `axes`, `alt.taylor.axes`.
+    - `vd()`, `cc()`, `fmt_tick_k()`, `msd_on_osd_ticks()` — Analytic `|VD|`/`CC` evaluation and grayscale-bar tick formatting; used by `axes`.
+    - `normalize_metrics_input()`, `extract_color_values()`, `resolve_color_limits()` — Input normalization and `color_by` limit extraction; used by `markerstick`.
+- **`_colormaps.py`**
+    - `COLORMAPS`, `resolve_cmap()` — Built-in colormaps (`'brightovergray'`, `'brightovergray_colorblindfriendlier'`, plus `'_r'` reversed variants) with fallback to matplotlib's registry and optional `colorcet` colormaps; used by `markerstick`.
 - **`_text.py`**
     - `text_polar()` — Rotated text at a polar position, drawn as a path; public (see the note under [Purposes of Functions](#purposes-of-functions)); used by `add_markerstick`, `make_fig_axes`.
     - `_PolarTextPatch` (class) — The patch `text_polar()` returns; recomputes its transform at each draw.
@@ -101,7 +115,8 @@ Grouped by module; see [Package Layout](#package-layout).
     - `_check_axes_sizes()`, `_vd()`, `_cc()`, `_fmt_tick_k()` — Axes-size check, |VD| and CC at diagram positions, grayscale bar tick labels; used by `make_fig_axes`.
     - `_draw_polar_grid_and_reference_lines()`, `_draw_sector_text_and_cc_caption()`, `_draw_vd_shading_and_cc_contours()`, `_draw_markerstick_keys()`, `_draw_msdosd_grayscale_bar()` — Draw the diagram's background elements and MSD/OSD grayscale bar; used by `make_fig_axes`.
 - **`markerstick.py`**
-    - `MarkerStick` (class) — Named tuple `(marker, stick, labels)` that `add_markerstick` returns.
+    - `MarkerStick`, `MarkerSticks` (classes) — Named tuples returned by `add_markerstick` and `add_markersticks`.
+    - `_add_markersticks_bulk()`, `_coerce_bulk_label_info()`, `_n_color_steps()`, `_resolve_mappable()`, `_scale_signature()`, `_colorbar_signature()`, `_auto_colorbar_rect()`, `_attach_colorbar()` — Bulk markerstick drawing, stepped/continuous color mapping, and automatic colorbar placement/reuse; used by `add_markersticks` and `alt.taylor.add_markersticks`.
     - `_draw_markerstick()` — Draw a marker, its stick and its labels at given positions; used by `add_markerstick`.
     - `_resolve_markerstick_style()` — Handle defaults and overrides for markerstick styling; used by `add_markerstick`, `add_labeledmarker_legend`.
     - `_default_label_color()`, `_single_color()` — Default marker-label color (marker edge color; face color if the edge is invisible; else black); used by `add_markerstick`, `add_labeledmarker_legend`.
