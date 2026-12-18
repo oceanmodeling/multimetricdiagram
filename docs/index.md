@@ -30,6 +30,14 @@ See [Usage Examples](examples.md) for the full set of examples and [Diagram Elem
 
 ## Installation
 
+!!! note "These pages describe the upcoming version 0.3.0"
+    Version 0.2.0, the current release, does not have `add_markersticks()`, so Ex 6 in the usage examples will not run with it. The other examples run as shown. To use `add_markersticks()` now, install the development version:
+
+    ```bash
+    pip uninstall multimetricdiagram
+    pip install git+https://github.com/oceanmodeling/multimetricdiagram.git
+    ```
+
 Requires Python 3.11 or later. Dependencies: `numpy` 1.26 or later, `matplotlib` 3.8 or later.
 
 === "PyPI"
