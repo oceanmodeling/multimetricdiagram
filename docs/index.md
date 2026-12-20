@@ -26,7 +26,7 @@ For each pair, a single **markerstick** on the plot conveys five metrics:
 
 See [Usage Examples](examples.md) for the full set of examples and [Diagram Elements](diagram-elements.md) for definitions.
 
-![Multimetric diagram showing near-surface and near-bottom temperature comparisons](assets/example4.png)
+![Multimetric diagram showing near-surface and near-bottom temperature comparisons](assets/example5.png)
 
 ## Installation
 

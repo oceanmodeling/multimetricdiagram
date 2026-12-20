@@ -7,6 +7,7 @@ import numpy as np
 from matplotlib.font_manager import FontProperties
 from matplotlib.textpath import TextPath
 
+from ..._geometry import check_patternonly_flag as _check_patternonly_flag
 from ..._geometry import check_patternonly_metrics as _check_patternonly_metrics
 from ..._geometry import nice_radius_ticks as _radius_ticks
 from ..._geometry import resolve_left_quadrant as _left_quadrant
@@ -183,8 +184,7 @@ def make_fig_axes(
             f"valid keys: {', '.join(grid_info_defaults)}"
         )
     patternonly = config["patternonly"]
-    if not isinstance(patternonly, (bool, np.bool_)):
-        raise TypeError(f"patternonly must be a bool, got {patternonly!r}")
+    _check_patternonly_flag(patternonly)
     if patternonly:
         _check_patternonly_metrics(metrics)
     normalized, units = config["normalized"], config["units"]

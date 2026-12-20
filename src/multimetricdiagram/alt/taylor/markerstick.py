@@ -13,6 +13,7 @@ from ...markerstick import (
     _add_markersticks_bulk,
     _draw_markerstick,
     _label_dicts,
+    _warn_if_zero_bias,
 )
 from .axes import _OPTIONS_ATTR
 
@@ -77,13 +78,7 @@ def add_markerstick(
         star_r=options['star_r'],
         patternonly=options['patternonly'],
     )
-    if not options['patternonly'] and metrics['MBonOSD'] == 0:
-        warnings.warn(
-            "metrics has MB = 0 (as from calculate_metrics(patternonly=True)), so there is no "
-            "stick; for a pattern-only diagram use make_fig_axes(patternonly=True)",
-            UserWarning,
-            stacklevel=2,
-        )
+    _warn_if_zero_bias(options['patternonly'], metrics['MBonOSD'], stacklevel=2)
     if geom.r > options['r_max'] * (1 + 1e-9):
         warnings.warn(
             f"marker at radius {geom.r:.3g} is beyond r_max={options['r_max']:g}; re-run "

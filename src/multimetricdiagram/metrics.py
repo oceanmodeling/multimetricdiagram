@@ -3,8 +3,11 @@
 import math
 import numbers
 import warnings
+from typing import cast
 
 import numpy as np
+
+from ._geometry import check_patternonly_flag
 
 _WARN_FRACTION = 5 / 12  # of the period: warn beyond this (150 for 360)
 
@@ -14,6 +17,7 @@ def calculate_metrics(
     observation: np.ndarray,
     ddof: int = 0,
     period: float | None = None,
+    patternonly: bool = False,
 ) -> dict[str, float | int | None]:
     """
     Calculate metrics comparing model with observations, for scalar or 2-D vector data.
@@ -29,6 +33,13 @@ def calculate_metrics(
         period: None (default) for ordinary data; or, for a circular scalar variable such as
             a phase angle, its period, a finite number > 0 (360 for degrees, 2*pi for
             radians, 24 for hour of day). Scalar data only; see Notes.
+        patternonly: False (default) or True: MB and MBonSDQ are set to 0 and RMSD and
+            RMSDonSDQ to their zero-bias values, URMSD and URMSDonSDQ times sqrt((n - ddof)/n)
+            (equal to them with ddof = 0); the other metrics are unchanged, so the marker is
+            where it is with patternonly=False. DIAS is also unchanged: it still includes the
+            bias, VS·CC - (MB/SDQ)² with the MB before it is set to 0 (so it can be shown, e.g.
+            with add_markersticks(..., color_by='DIAS')). For a pattern-only diagram (markers,
+            no sticks): use with make_fig_axes(patternonly=True).
 
     Returns:
         dict with keys:
@@ -52,6 +63,9 @@ def calculate_metrics(
             - ddof: the ddof used, 0 or 1 (int).
             - period: the period given (None by default).
 
+            With patternonly=True, MB and MBonSDQ are 0 and RMSD and RMSDonSDQ the zero-bias
+            values; DIAS still includes the bias (see patternonly).
+
     Raises:
         ValueError: ddof is not 0 or 1; period is not None or a finite real number > 0, or is
             given with vector data; shapes differ or are not (n,) or (n, 2); an input
@@ -60,6 +74,7 @@ def calculate_metrics(
             (e.g. spreads near 1e-200 or 1e200, whose squares underflow or overflow); or a
             returned metric other than MSDonOSD is not finite (e.g. RMSD for a constant model
             near 1e200; named in the message).
+        TypeError: patternonly is not a bool.
 
     Warns:
         UserWarning: with period, some observations lie more than 5/12 of the period (150
@@ -95,7 +110,22 @@ def calculate_metrics(
         counted the short way; and the circular mean is unstable when the observations
         spread nearly all the way around the circle.
     """
-    return _calculate_metrics(model, observation, ddof, period, stacklevel=3)
+    check_patternonly_flag(patternonly)
+    metrics = _calculate_metrics(model, observation, ddof, period, stacklevel=3)
+    if patternonly:
+        _set_zero_bias(metrics, 'SDQ')
+    return metrics
+
+
+def _set_zero_bias(metrics: dict[str, float | int | None], scale_by: str) -> None:
+    """For patternonly=True, in place: MB and MBon{scale_by} = 0, and RMSD and
+    RMSDon{scale_by} = their zero-bias values, URMSD and URMSDon{scale_by} times
+    sqrt((n - ddof)/n) (RMSD divides by n, URMSD by n - ddof). scale_by: 'SDQ' or 'OSD'."""
+    n, ddof = cast(int, metrics['n']), cast(int, metrics['ddof'])
+    factor = float(np.sqrt((n - ddof) / n))
+    metrics['MB'] = metrics[f'MBon{scale_by}'] = 0.0
+    for key in ('RMSD', f'RMSDon{scale_by}'):
+        metrics[key] = cast(float, metrics[f'U{key}']) * factor
 
 
 def _calculate_metrics(
