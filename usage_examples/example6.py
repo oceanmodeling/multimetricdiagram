@@ -1,43 +1,24 @@
-# Ex 6: Color markersticks by an additional variable (station bottom depth) with the default
-# colormap ('brightovergray') and horizontal colorbar across two groups (near-surface circles,
-# near-bottom squares), using add_markersticks(). Legend icons use neutral dark gray so shape
-# encodes group and color encodes depth.
+# Ex 6: Vector inputs (near-surface current); six model-observation pairs whose markersticks
+# crowd together, labels repositioned by adjust_markerstick_labels() to avoid overlap. No CC is
+# negative, so the outer ring is omitted.
 
 """Ex 6 of the documentation usage examples, with synthetic data (example_data.py)."""
 
-from example_data import (
-    TempBottomMod,
-    TempBottomObs,
-    TempSurfaceMod,
-    TempSurfaceObs,
-    depth,
-    stnslist,
-)
+from example_data import CurrentSurfaceMod, CurrentSurfaceObs, stnslist
 
 import multimetricdiagram as mmd
 
-surface = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)]
-bottom = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempBottomMod, TempBottomObs)]
-fig, ax_polar, ax_legend = mmd.make_fig_axes(surface + bottom)
-
-vmin, vmax = min(depth), max(depth)
-res_surf = mmd.add_markersticks(
-    ax_polar, surface, label_info=stnslist,
-    markerstick_style={'marker': 'o'},
-    color_by=depth, color_label='Depth [m]', vmin=vmin, vmax=vmax,
-)
-res_bot = mmd.add_markersticks(
-    ax_polar, bottom, label_info=stnslist,
-    markerstick_style={'marker': 's'},
-    color_by=depth, vmin=vmin, vmax=vmax, colorbar=False,
-)
-mmd.adjust_markerstick_labels(ax_polar, [res_surf, res_bot])
-mmd.add_labeledmarker_legend(ax_legend, [
-    {'label': 'Near-Surface Temperature',
-     'markerstick_style': {'marker': 'o', 'color': '0.3'},
-     'label_info': {'text': 'StnID'}},
-    {'label': 'Near-Bottom Temperature',
-     'markerstick_style': {'marker': 's', 'color': '0.3'},
-     'label_info': {'text': 'StnID'}},
-], loc='center')
+metrics = [mmd.calculate_metrics(mod, obs)
+           for mod, obs in zip(CurrentSurfaceMod, CurrentSurfaceObs)]
+fig, ax_polar, _ = mmd.make_fig_axes(metrics)  # legend axes not used
+style = {'marker': '^'}
+results = []
+for stn, m in zip(stnslist, metrics):
+    results.append(mmd.add_markerstick(ax_polar, m, markerstick_style=style,
+                                       label_info={'text': stn}))
+mmd.adjust_markerstick_labels(ax_polar, results)
+legend_entry = {'label': 'Near-Surface Current', 'markerstick_style': style,
+                'label_info': {'text': 'StnID'}}
+mmd.add_labeledmarker_legend(ax_polar, legend_entry,
+                             loc='upper left', bbox_to_anchor=(0.02, 0.42))
 fig.savefig('example6.png', dpi=300)

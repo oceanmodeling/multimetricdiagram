@@ -92,6 +92,21 @@ def resolve_left_quadrant(left_quadrant: Any, metrics: Any) -> bool:
     return _resolve_cc_extension(left_quadrant, metrics, "left_quadrant")
 
 
+def check_patternonly_flag(patternonly: Any) -> None:
+    """Raise TypeError unless patternonly is a bool (or numpy bool)."""
+    if not isinstance(patternonly, (bool, np.bool_)):
+        raise TypeError(f"patternonly must be a bool, got {patternonly!r}")
+
+
+def check_patternonly_markerstick(mb: float, patternonly: bool, make_fn_name: str) -> None:
+    """For a markerstick on a pattern-only diagram: its MB (or MB/OSD, MB/SDQ) must be 0."""
+    if patternonly and mb != 0:
+        raise ValueError(
+            f"the diagram is pattern-only ({make_fn_name}(patternonly=True)) but metrics has "
+            "MB != 0; compute them with calculate_metrics(..., patternonly=True)"
+        )
+
+
 def check_patternonly_metrics(metrics: Sequence[Mapping[str, Any]]) -> None:
     """For patternonly=True: every metrics dict must have zero bias (MB/OSD = 0, or MB = 0)."""
     biased = [i for i, m in enumerate(metrics) if m.get('MBonOSD', m.get('MB', 0)) != 0]
@@ -210,12 +225,14 @@ def markerstick_geometry(
     metrics: Mapping[str, Any],
     *,
     outer_ring: bool | None = None,
+    patternonly: bool = False,
     validate: bool = True,
     make_fn_name: str = 'make_fig_axes',
 ) -> MarkerStickGeometry:
     """Compute multimetric diagram marker and stick-tip geometry."""
     if validate:
         validate_metrics(metrics)
+    check_patternonly_markerstick(metrics['MBonSDQ'], patternonly, make_fn_name)
 
     # marker position: r = URMSD/SDQ; theta from CC, or from VS on the unit circle (r ~ 1)
     r = float(metrics['URMSDonSDQ'])
@@ -305,11 +322,7 @@ def taylor_markerstick_geometry(
     """Validate Taylor metrics and compute Cartesian/polar markerstick coordinates."""
     if validate:
         validate_taylor_metrics(metrics)
-    if patternonly and metrics['MBonOSD'] != 0:
-        raise ValueError(
-            f"the diagram is pattern-only ({make_fn_name}(patternonly=True)) but metrics has "
-            "MB != 0; compute them with calculate_metrics(..., patternonly=True)"
-        )
+    check_patternonly_markerstick(metrics['MBonOSD'], patternonly, make_fn_name)
     cc_val = float(metrics['CC'])
     if not left_quadrant and cc_val < -RING_TOL:
         raise ValueError(

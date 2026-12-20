@@ -1,24 +1,18 @@
-# Ex 3: Same as Ex 2, but: near-bottom temperature; two labels per markerstick; custom
-# markerstick style; legend at lower left on polar axes. The outer ring is kept because one CC is
-# negative (station D04).
+# Ex 3: Same as Ex 2, but pattern-only: patternonly=True in calculate_metrics() and
+# make_fig_axes(), so bias is set to zero and the markers have no sticks; the markerstick keys
+# are omitted and the radial label is URMSD/SDQ alone. Marker positions are the same as in Ex 2.
 
 """Ex 3 of the documentation usage examples, with synthetic data (example_data.py)."""
 
-from example_data import TempBottomMod, TempBottomObs, depth, stnslist
+from example_data import TempSurfaceMod, TempSurfaceObs, stnslist
 
 import multimetricdiagram as mmd
 
-metrics = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempBottomMod, TempBottomObs)]
-fig, ax_polar, _ = mmd.make_fig_axes(metrics)  # legend axes not used
-style = {'marker': 's', 'color': 'b'}
-for stn, z, m in zip(stnslist, depth, metrics):
-    labels = [{'text': stn, 'position': 'beside'}, {'text': z, 'position': 'inside'}]
-    mmd.add_markerstick(ax_polar, m, markerstick_style=style, label_info=labels)
-legend_labels = [{'text': 'StnID', 'position': 'beside'},
-                 {'text': 'Depth [m]', 'position': 'inside'}]
-legend_entry = {'label': 'Near-Bottom Temperature', 'markerstick_style': style,
-                'label_info': legend_labels}
-# legend inside the diagram: its upper-left corner at (0.02, 0.42), in fractions of ax_polar
-mmd.add_labeledmarker_legend(ax_polar, legend_entry,
-                             loc='upper left', bbox_to_anchor=(0.02, 0.42))
+metrics = [mmd.calculate_metrics(mod, obs, patternonly=True)
+           for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)]
+fig, ax_polar, ax_legend = mmd.make_fig_axes(metrics, patternonly=True)
+for stn, m in zip(stnslist, metrics):
+    mmd.add_markerstick(ax_polar, m, label_info={'text': stn})
+legend_entry = {'label': 'Near-Surface Temperature', 'label_info': {'text': 'StnID'}}
+mmd.add_labeledmarker_legend(ax_legend, legend_entry, loc='center')
 fig.savefig('example3.png', dpi=300)

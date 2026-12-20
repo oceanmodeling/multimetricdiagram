@@ -24,6 +24,12 @@
       `(RMSD/SDQ)^2 = (URMSD/SDQ)^2 + (MB/SDQ)^2`.
     * Presents the relative proportions of `RMSD/SDQ`, `URMSD/SDQ`, and `MB/SDQ` — and equivalently the relative proportions of the un-normalized `RMSD`, `URMSD`, and `MB`.
 
+* **Pattern-only diagram (`patternonly=True`)**: the bias is set to zero, so each model-observation comparison is a marker with no stick, and the total difference equals the pattern difference (with `ddof=0`).
+    * The marker is in the same place as on the default diagram, since its position depends only on `URMSD/SDQ`, `CC` and `MSD/OSD`.
+    * The markerstick keys are omitted, and the radial label is `URMSD/SDQ` alone.
+    * `DIAS` still includes the bias, so it can be shown by marker color (`add_markersticks(..., color_by='DIAS')`).
+    * See [Pattern-only diagram](guide.md#customizing-make_fig_axes) and [Ex 3](examples.md#ex-3-pattern-only-diagram).
+
 ## Amplitude (MSD/OSD, VS) and Phase (CC)
 
 * **Amplitude contribution (`MSD/OSD` and `VS`)**: indicated by the position of the marker relative to the grayscale shading (see grayscale bar key below the bottom of the polar plot).

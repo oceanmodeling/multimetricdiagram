@@ -43,10 +43,24 @@ from ._text import text_polar
 
 # set by make_fig_axes() on ax_polar: whether it drew the outer ring (CC < 0), True or False
 _OUTER_RING_ATTR = '_mmd_outer_ring'
+# set by make_fig_axes() on ax_polar: whether the diagram is pattern-only, True or False
+_PATTERNONLY_ATTR = '_mmd_patternonly'
 _GRAYSCALE_BAR_AX_ATTR = '_mmd_grayscale_bar_ax'
 _FONTSIZE_ATTR = '_mmd_fontsize'
 _COLORBAR_ATTR = '_mmd_colorbar_info'
 _MISSING_COLOR = 'black'
+
+
+def _warn_if_zero_bias(patternonly: bool | None, mb: float, stacklevel: int) -> None:
+    """UserWarning for MB = 0 on a diagram that is not pattern-only (patternonly False); none
+    if patternonly is None (axes not from make_fig_axes()). stacklevel counts from here."""
+    if patternonly is False and mb == 0:
+        warnings.warn(
+            "metrics has MB = 0 (as from calculate_metrics(patternonly=True)), so there is no "
+            "stick; for a pattern-only diagram use make_fig_axes(patternonly=True)",
+            UserWarning,
+            stacklevel=stacklevel + 1,
+        )
 
 
 class MarkerStick(NamedTuple):
@@ -113,9 +127,15 @@ def add_markerstick(
 
     Raises:
         ValueError: metrics is incomplete or inconsistent; CC < 0 on a diagram without the outer
-            ring (pass all the metrics to make_fig_axes(), or use its outer_ring=True); or a
+            ring (pass all the metrics to make_fig_axes(), or use its outer_ring=True); the
+            diagram is pattern-only (make_fig_axes(patternonly=True)) but MB is not 0; or a
             label dict is invalid.
         TypeError: label_info, or an item in it, has the wrong type.
+
+    Warns:
+        UserWarning: MB is 0 on a diagram that is not pattern-only (no stick is drawn; for
+            metrics from calculate_metrics(patternonly=True) use
+            make_fig_axes(patternonly=True)). Not given if ax is not from make_fig_axes().
 
     Notes:
         Sticks are not clipped at the diagram's outer boundary. Without the outer ring, a long
@@ -134,8 +154,12 @@ def add_markerstick(
         Thin marker edge ('linewidths'), thick stick ('linewidth'):
             mmd.add_markerstick(ax, metrics, markerstick_style={'linewidths': 0.5, 'linewidth': 4})
     """
-    geom = markerstick_geometry(metrics, outer_ring=getattr(ax, _OUTER_RING_ATTR, None))
+    patternonly = getattr(ax, _PATTERNONLY_ATTR, None)
+    geom = markerstick_geometry(
+        metrics, outer_ring=getattr(ax, _OUTER_RING_ATTR, None), patternonly=bool(patternonly)
+    )
     label_dicts = _label_dicts(label_info)
+    _warn_if_zero_bias(patternonly, metrics['MBonSDQ'], stacklevel=2)
     return _draw_markerstick(
         ax,
         (geom.theta, geom.r),
@@ -209,16 +233,24 @@ def add_markersticks(
 
     Raises:
         TypeError: metrics, label_info or color_by has an invalid type.
-        ValueError: lengths do not match, metrics are invalid or outside the diagram, norm is
-            combined with vmin/vmax/color_steps, or color_steps/color limits are invalid.
+        ValueError: lengths do not match, metrics are invalid or outside the diagram, a metrics
+            dict has MB != 0 on a pattern-only diagram (make_fig_axes(patternonly=True)), norm
+            is combined with vmin/vmax/color_steps, or color_steps/color limits are invalid.
+            Nothing is drawn if any metrics dict is invalid.
         KeyError: color_by is a string key missing from a metrics dict.
+
+    Warns:
+        UserWarning: as add_markerstick(), for each metrics dict with MB = 0 on a diagram that
+            is not pattern-only.
     """
     return _add_markersticks_bulk(
         ax,
         metrics,
         add_single=add_markerstick,
         validate_single=lambda m: markerstick_geometry(
-            m, outer_ring=getattr(ax, _OUTER_RING_ATTR, None)
+            m,
+            outer_ring=getattr(ax, _OUTER_RING_ATTR, None),
+            patternonly=bool(getattr(ax, _PATTERNONLY_ATTR, None)),
         ),
         markerstick_style=markerstick_style,
         label_info=label_info,

@@ -2,7 +2,8 @@
 
 import numpy as np
 
-from ...metrics import _calculate_metrics
+from ..._geometry import check_patternonly_flag
+from ...metrics import _calculate_metrics, _set_zero_bias
 
 _KEPT = ('MSD', 'OSD', 'CC', 'RMSD', 'URMSD', 'MB', 'n', 'ddof', 'period')
 
@@ -63,8 +64,7 @@ def calculate_metrics(
     Warns:
         UserWarning: as the top-level calculate_metrics(), when period is given.
     """
-    if not isinstance(patternonly, (bool, np.bool_)):
-        raise TypeError(f'patternonly must be a bool, got {patternonly!r}')
+    check_patternonly_flag(patternonly)
     metrics = _calculate_metrics(model, observation, ddof, period, stacklevel=3)
     osd = metrics['OSD']
     if not osd > 0:  # pylint: disable=unnecessary-negation  # also catches NaN
@@ -83,9 +83,5 @@ def calculate_metrics(
             f'metrics not finite: {", ".join(not_finite)} (OSD too small to divide by)'
         )
     if patternonly:
-        # zero bias: RMSD (divided by n) from URMSD (divided by n - ddof)
-        scale = np.sqrt((result['n'] - result['ddof']) / result['n'])
-        result['MB'] = result['MBonOSD'] = 0.0
-        result['RMSD'] = result['URMSD'] * scale
-        result['RMSDonOSD'] = result['URMSDonOSD'] * scale
+        _set_zero_bias(result, 'OSD')
     return result

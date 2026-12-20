@@ -11,6 +11,8 @@ from matplotlib.transforms import Affine2D
 
 from ._geometry import R_MAX_BY_OUTER_RING as _R_MAX
 from ._geometry import cc as _cc
+from ._geometry import check_patternonly_flag as _check_patternonly_flag
+from ._geometry import check_patternonly_metrics as _check_patternonly_metrics
 from ._geometry import fmt_tick_k as _fmt_tick_k
 from ._geometry import msd_on_osd_ticks
 from ._geometry import resolve_outer_ring as _outer_ring
@@ -21,6 +23,7 @@ from .markerstick import (
     _FONTSIZE_ATTR,
     _GRAYSCALE_BAR_AX_ATTR,
     _OUTER_RING_ATTR,
+    _PATTERNONLY_ATTR,
     _marker_centroid,
 )
 
@@ -29,6 +32,7 @@ def make_fig_axes(
     metrics: list[dict[str, Any]] | tuple[dict[str, Any], ...],
     *,
     outer_ring: bool | None = None,
+    patternonly: bool = False,
     return_artists: bool = False,
     **overrides: Any,
 ) -> tuple[Any, ...]:
@@ -39,9 +43,10 @@ def make_fig_axes(
     around it (1 < URMSD/SDQ <= sqrt(2), CC < 0). Without the outer ring, the inner sector is
     drawn larger, to fill the same page width.
 
-    The polar axes is annotated, with markerstick keys at upper left and upper right; below it
-    is an MSD/OSD grayscale bar key (mirrored gray shading); above it is an empty legend axes
-    for add_labeledmarker_legend() or matplotlib's ax.legend() / fig.legend().
+    The polar axes is annotated, with markerstick keys at upper left and upper right (none with
+    patternonly=True); below it is an MSD/OSD grayscale bar key (mirrored gray shading); above
+    it is an empty legend axes for add_labeledmarker_legend() or matplotlib's ax.legend() /
+    fig.legend().
 
     Args:
         metrics: List or tuple of calculate_metrics() dicts, for the automatic outer_ring
@@ -56,6 +61,12 @@ def make_fig_axes(
 
             A CC that is negative only by rounding (>= -1e-12) counts as 0. Without the outer
             ring, add_markerstick() raises for CC < 0; make_fig_axes() does not.
+        patternonly: False (default) or True, for metrics from
+            calculate_metrics(patternonly=True) (MB = 0, so markers with no sticks): the two
+            markerstick keys are not drawn, and the radial label is "URMSD/SDQ" alone, in the
+            same place as that line of the default "RMSD/SDQ, URMSD/SDQ" label. Every dict in
+            metrics must then have MB = 0, and add_markerstick() raises for MB != 0; on a
+            default diagram it warns for MB = 0.
         return_artists: False (default): return (fig, ax_polar, ax_legend). True: also return
             a dict of the background artists, grouped, to restyle or remove them (e.g.
             thinner lines for a smaller figure). Keys, in drawing order, each an artist or a
@@ -69,12 +80,13 @@ def make_fig_axes(
               list (the outer boundary, ax_polar.spines['polar'], is at r = 1).
             - 'star': the origin star (Line2D).
             - 'sector_text': 'MSD < OSD', 'MSD > OSD' and the RMSD/SDQ, URMSD/SDQ label
-              (Texts).
+              (URMSD/SDQ with patternonly=True) (Texts).
             - 'cc_caption': the CC caption's lines (text_polar() patches).
             - 'shading': the MSD/OSD gray shading (QuadMesh).
             - 'cc_contours': the +0.1 to +0.9, -0.1 to -0.9 and +0.98 CC contours
               (ContourSets); without the outer ring, only the +0.1 to +0.9 and +0.98 ones.
-            - 'markerstick_keys': both keys' markers, sticks and text, right key first.
+            - 'markerstick_keys': both keys' markers, sticks and text, right key first; an empty
+              list with patternonly=True.
             - 'grayscale_bar_ax': the grayscale bar key's Axes.
             - 'grayscale_bar': its gray bins (Rectangles), MSD/OSD title (Text) and center line
               (Line2D).
@@ -94,12 +106,14 @@ def make_fig_axes(
         with return_artists=True, (fig, ax_polar, ax_legend, artists), artists the dict above.
 
     Raises:
-        TypeError: metrics is missing, or an unknown keyword (the message lists the valid names).
+        TypeError: metrics is missing, or an unknown keyword (the message lists the valid names);
+            patternonly is not a bool.
         ValueError: metrics is not a list or tuple of dicts with 'CC'; outer_ring is not None,
-            True or False; an unknown grid_info or vdcc_info key (the message lists the valid
-            keys); or the polar, legend or grayscale bar axes would get a width or height <= 0
-            from figsize_inch, margins_t_b_l_r_inch and the vdcc_info sizes and pads (the message
-            names each such axes and its size in inches).
+            True or False; patternonly=True with a metrics dict whose MB is not 0 (not from
+            calculate_metrics(patternonly=True)); an unknown grid_info or vdcc_info key (the
+            message lists the valid keys); or the polar, legend or grayscale bar axes would get a
+            width or height <= 0 from figsize_inch, margins_t_b_l_r_inch and the vdcc_info sizes
+            and pads (the message names each such axes and its size in inches).
 
     Notes:
         The gray shading and grayscale bar show MSD/OSD. The shading is computed as
@@ -162,6 +176,9 @@ def make_fig_axes(
             f"{', '.join(map(repr, unknown))}; valid names: {', '.join(config)}"
         )
     outer_ring = _outer_ring(outer_ring, metrics)
+    _check_patternonly_flag(patternonly)
+    if patternonly:
+        _check_patternonly_metrics(metrics)
     config.update(overrides)
     for name, defaults in (("grid_info", grid_info_defaults), ("vdcc_info", vdcc_info_defaults)):
         unknown = [k for k in config[name] if k not in defaults]
@@ -215,6 +232,7 @@ def make_fig_axes(
     ax_polar.set_thetamin(-45.0)  # type: ignore
     ax_polar.set_thetamax(225.0)  # type: ignore
     setattr(ax_polar, _OUTER_RING_ATTR, outer_ring)
+    setattr(ax_polar, _PATTERNONLY_ATTR, bool(patternonly))
     r_max = _R_MAX[outer_ring]
 
     pos = (
@@ -230,10 +248,12 @@ def make_fig_axes(
     artists = _draw_polar_grid_and_reference_lines(
         ax_polar, r_max, fontsize, grid_info, vdcc_info['vdcc_n_r']
     )
-    artists.update(_draw_sector_text_and_cc_caption(ax_polar, r_max, fontsize))
+    artists.update(_draw_sector_text_and_cc_caption(ax_polar, r_max, fontsize, patternonly))
     gmap, shading_and_contours = _draw_vd_shading_and_cc_contours(ax_polar, r_max, vdcc_info)
     artists.update(shading_and_contours)
-    artists['markerstick_keys'] = _draw_markerstick_keys(ax_polar, r_max, fontsize)
+    artists['markerstick_keys'] = (
+        [] if patternonly else _draw_markerstick_keys(ax_polar, r_max, fontsize)
+    )
 
     # MSD/OSD grayscale bar key below the polar axes
     vdcc_x0_inch = margins_t_b_l_r_inch[2] + 0.5 * (wid_inch - vdcc_bar_width_inch)
@@ -393,9 +413,10 @@ def _draw_polar_grid_and_reference_lines(ax_polar, r_max, fontsize, grid_info, n
     }
 
 
-def _draw_sector_text_and_cc_caption(ax_polar, r_max, fontsize):
+def _draw_sector_text_and_cc_caption(ax_polar, r_max, fontsize, patternonly=False):
     """MSD < OSD / MSD > OSD and RMSD/SDQ labels in the open sector; the CC-contour caption.
-    Returns them, grouped (see make_fig_axes() return_artists)."""
+    Returns them, grouped (see make_fig_axes() return_artists). patternonly: the radial label
+    is URMSD/SDQ alone, after a blank first line so it stays where it is in the default."""
     scale = _radius_scale(r_max)
     delta = 5
     msdosd_label_r = 0.3575 * scale
@@ -425,7 +446,7 @@ def _draw_sector_text_and_cc_caption(ax_polar, r_max, fontsize):
         ax_polar.text(
             np.deg2rad(-59.65),
             1.060 * scale,
-            "RMSD/SDQ,\nURMSD/SDQ",
+            "\nURMSD/SDQ" if patternonly else "RMSD/SDQ,\nURMSD/SDQ",
             va="center",
             ha="center",
             clip_on=False,
