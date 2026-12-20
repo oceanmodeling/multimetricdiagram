@@ -154,7 +154,7 @@ def test_marker_position_unchanged_and_zero_length_stick():
     ms_p = mmd.add_markerstick(ax_p, p)
     np.testing.assert_allclose(ms_p.marker.get_offsets(), ms_d.marker.get_offsets())
     xs, ys = ms_p.stick.get_data()
-    assert xs[0] == xs[1] and ys[0] == ys[1]  # zero length
+    np.testing.assert_allclose([xs[0], ys[0]], [xs[1], ys[1]])  # zero length
     assert ms_d.stick.get_xydata()[0].tolist() != ms_d.stick.get_xydata()[1].tolist()
 
 
@@ -236,7 +236,7 @@ def test_no_warning_without_make_fig_axes():
         warnings.simplefilter("error")
         ms = mmd.add_markerstick(ax, p)
     xs, ys = ms.stick.get_data()
-    assert xs[0] == xs[1] and ys[0] == ys[1]
+    np.testing.assert_allclose([xs[0], ys[0]], [xs[1], ys[1]])  # zero length
 
 
 def test_no_warning_on_patternonly_diagram_or_for_biased_default():
@@ -266,4 +266,4 @@ def test_color_by_dias():
     assert result.mappable.norm.vmin == min(dias) and result.mappable.norm.vmax == max(dias)
     for ms in result.markersticks:
         xs, ys = ms.stick.get_data()
-        assert xs[0] == xs[1] and ys[0] == ys[1]
+        np.testing.assert_allclose([xs[0], ys[0]], [xs[1], ys[1]])  # zero length
