@@ -268,3 +268,78 @@ def test_bokeh_taylor_auto_left_quadrant_patternonly_and_unnormalized():
         bokeh_taylor.add_markersticks(mmd_fig, pos)
 
     assert 'multimetricdiagram.bokeh.alt.taylor' in sys.modules
+
+
+def test_bokeh_edge_cases_and_validation():
+    import matplotlib as mpl
+    from bokeh.layouts import column as bokeh_column
+    from bokeh.plotting import figure as bokeh_figure
+
+    pos_metrics = _mmd_metrics(include_neg=False)
+    pat_metrics = [
+        mmd.calculate_metrics(
+            np.array([1.0, 2.0, 3.0, 4.0]), np.array([1.0, 2.1, 2.9, 4.0]), patternonly=True
+        )
+    ]
+
+    # tall + wide frame aspect ratios, explicit fontsize/tools, 1-ring & 2-ring CC captions
+    fig_tall = mmd_bokeh.make_figure(
+        pos_metrics, outer_ring=False, width=400, height=700, show_cc_caption=True, tools='pan'
+    )
+    assert mmd_bokeh.get_polar_figure(fig_tall).frame_height == 700
+    fig_wide = mmd_bokeh.make_figure(
+        pos_metrics, outer_ring=True, width=700, height=400, fontsize=12, show_cc_caption=True
+    )
+    assert mmd_bokeh.get_polar_figure(fig_wide).frame_width == 700
+    plain = bokeh_figure()
+    assert mmd_bokeh.get_polar_figure(bokeh_column(plain)) is plain
+
+    with pytest.raises(ValueError, match='fontsize'):
+        mmd_bokeh.make_figure(pos_metrics, fontsize=0)
+
+    # Colormap instance, Bokeh palette (continuous & stepped), hex sequence + steps (incl. 1)
+    cm_mpl = mmd_bokeh.make_colormap(0, 1, palette=mpl.colormaps['viridis'], color_steps=4)
+    assert len(cm_mpl.palette) == 4
+    cm_bokeh = mmd_bokeh.make_colormap(0, 1, palette='Viridis256')
+    assert cm_bokeh.palette == 'Viridis256'
+    cm_bokeh_step = mmd_bokeh.make_colormap(0, 1, palette='Viridis256', color_steps=5)
+    assert len(cm_bokeh_step.palette) == 5
+    cm_seq_1 = mmd_bokeh.make_colormap(
+        0, 1, palette=['#111111', '#888888', '#ffffff'], color_steps=1
+    )
+    assert cm_seq_1.palette == ['#888888']
+    with pytest.raises(ValueError, match='finite'):
+        mmd_bokeh.make_colormap(np.nan, 1.0)
+
+    # sequence line_dash, explicit string facecolor, colormapped patternonly legend
+    fig_po = mmd_bokeh.make_figure(pat_metrics, patternonly=True)
+    mmd_bokeh.add_markersticks(
+        fig_po,
+        pat_metrics,
+        labels=['A'],
+        group='Colored Pattern',
+        color_by='DIAS',
+        markerstick_style={'line_dash': [4, 2], 'facecolor': 'blue'},
+    )
+
+    # labels, hover_data, and single-markerstick input validation
+    with pytest.raises(TypeError, match='labels must be a sequence'):
+        mmd_bokeh.add_markersticks(fig_tall, pos_metrics, labels='ABC')
+    with pytest.raises(ValueError, match='labels length'):
+        mmd_bokeh.add_markersticks(fig_tall, pos_metrics, labels=['only_one'])
+    with pytest.raises(TypeError, match='hover_data must be a mapping'):
+        mmd_bokeh.add_markersticks(fig_tall, pos_metrics, hover_data=['bad'])
+    with pytest.raises(ValueError, match='hover_data'):
+        mmd_bokeh.add_markersticks(fig_tall, pos_metrics, hover_data={'d': [1.0]})
+    with pytest.raises(TypeError, match='metrics must be a dict'):
+        mmd_bokeh.add_markerstick(fig_tall, 'not_a_dict')
+
+    # Taylor validation edge cases
+    taylor_pos = _taylor_metrics()
+    with pytest.raises(ValueError, match='width and height'):
+        bokeh_taylor.make_figure(taylor_pos, width=0)
+    with pytest.raises(TypeError, match='patternonly must be a bool'):
+        bokeh_taylor.make_figure(taylor_pos, patternonly='yes')
+    t_fig = bokeh_taylor.make_figure(taylor_pos)
+    with pytest.raises(TypeError, match='metrics must be a dict'):
+        bokeh_taylor.add_markerstick(t_fig, 'not_a_dict')
