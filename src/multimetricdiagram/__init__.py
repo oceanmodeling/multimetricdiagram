@@ -3,9 +3,9 @@
 Metrics: total, bias, pattern, amplitude, phase.
 
 Associated manuscript:
-Codiga, Daniel L., "Improved Evaluation and Communication of Model–Observation Comparisons: The
-Diagnostic Index of Agreement with Symmetry, and the Multimetric Diagram as an Alternative to the
-Taylor Diagram", submitted manuscript, 2026.
+Codiga, Daniel L., "Evaluating Models Without Rewarding Damped Variability: The Diagnostic
+Index of Agreement with Symmetry, and the Multimetric Diagram as an Alternative to the Taylor
+Diagram", submitted manuscript, 2026.
 
 Main functions
     calculate_metrics()

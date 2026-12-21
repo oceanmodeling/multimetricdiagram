@@ -77,7 +77,7 @@ BSD 3-Clause License. See [`LICENSE`](https://github.com/oceanmodeling/multimetr
 
 If you use this package, please cite:
 
-> Codiga, Daniel L., "Improved Evaluation and Communication of Model–Observation Comparisons: The Diagnostic Index of Agreement with Symmetry, and the Multimetric Diagram as an Alternative to the Taylor Diagram", submitted manuscript, 2026.
+> Codiga, Daniel L., "Evaluating Models Without Rewarding Damped Variability: The Diagnostic Index of Agreement with Symmetry, and the Multimetric Diagram as an Alternative to the Taylor Diagram", submitted manuscript, 2026.
 
 Presentation slides: Codiga, Daniel L., "Improved Model-Observation Comparisons: the Diagnostic Index of Agreement with Symmetry, and the Multimetric Diagram as an Alternative to the Taylor Diagram", NOAA Coastal Ocean Modeling Science Seminar, December 1, 2026. [Slides (PDF, 5 MB)](assets/Codiga_2026-12-01_NOAACstlMdlgSciSem.pdf)
 

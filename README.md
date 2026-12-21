@@ -48,7 +48,7 @@ BSD 3-Clause License. See `LICENSE`.
 
 If you use this package, please cite:
 
-Codiga, Daniel L., "Improved Evaluation and Communication of Model–Observation Comparisons: The Diagnostic Index of Agreement with Symmetry, and the Multimetric Diagram as an Alternative to the Taylor Diagram", submitted manuscript, 2026.
+Codiga, Daniel L., "Evaluating Models Without Rewarding Damped Variability: The Diagnostic Index of Agreement with Symmetry, and the Multimetric Diagram as an Alternative to the Taylor Diagram", submitted manuscript, 2026.
 
 The same citation is in `CITATION.cff`, from which GitHub's "Cite this repository" button gives it in APA and BibTeX formats.
 
