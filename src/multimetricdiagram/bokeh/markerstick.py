@@ -510,7 +510,7 @@ def _resolve_bokeh_style(markerstick_style: Mapping[str, Any] | None) -> dict[st
         ),
         'line_dash': line_dash,
         'fill_color': fill_color,
-        'filled': bool(raw.get('filled', False)),
+        'filled': bool(raw.get('filled', False)) and fill_raw is None,
     }
 
 
