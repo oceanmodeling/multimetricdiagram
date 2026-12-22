@@ -8,6 +8,7 @@ from typing import Any, NamedTuple
 
 import numpy as np
 from bokeh import palettes as bokeh_palettes  # pylint: disable=import-error
+from bokeh.core.enums import MarkerType  # pylint: disable=import-error
 from bokeh.core.properties import value  # pylint: disable=import-error
 from bokeh.embed import file_html  # pylint: disable=import-error
 from bokeh.models import (  # pylint: disable=import-error
