@@ -175,7 +175,7 @@ def make_figure(
     title: str | None = None,
     show_grayscale_bar: bool = True,
     show_keys: bool = True,
-    show_cc_caption: bool = False,
+    show_cc_caption: bool = True,
     hover_cc: bool = True,
     fontsize: int | None = None,
     tools: str | list[Any] | None = None,
