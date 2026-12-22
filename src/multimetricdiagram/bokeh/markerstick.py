@@ -374,7 +374,8 @@ def add_markersticks(
             well with 'brightovergray_colorblindfriendlier').
         vmin: Optional lower bound of color range.
         vmax: Optional upper bound of color range.
-        colormap: Optional BokehColorMap from make_colormap() to share across multiple groups.
+        colormap: Optional BokehColorMap from make_colormap() to share across multiple groups;
+            color_label, palette, color_steps, vmin and vmax are then ignored.
         hover_data: Optional {column_label: sequence} mapping of extra hover tooltip fields.
 
     Returns:
