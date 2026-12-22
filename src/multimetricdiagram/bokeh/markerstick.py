@@ -49,17 +49,6 @@ _MPL_MARKER_MAP: dict[str, str] = {
     'H': 'hex',
 }
 
-_MPL_COLOR_MAP: dict[str, str] = {
-    'r': 'red',
-    'b': 'blue',
-    'g': 'green',
-    'k': 'black',
-    'c': 'cyan',
-    'm': 'magenta',
-    'y': 'yellow',
-    'w': 'white',
-}
-
 _MPL_DASH_MAP: dict[str, str] = {
     '-': 'solid',
     '--': 'dashed',
