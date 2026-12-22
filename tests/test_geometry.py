@@ -8,10 +8,12 @@ from multimetricdiagram._geometry import (
     R_MAX,
     auto_taylor_r_max,
     cc,
+    cc_contour_xy,
     check_patternonly_metrics,
     check_positive,
     extract_color_values,
     fmt_tick_k,
+    gray_hex,
     markerstick_geometry,
     msd_on_osd_ticks,
     nice_radius_ticks,
@@ -22,6 +24,7 @@ from multimetricdiagram._geometry import (
     resolve_taylor_scale,
     taylor_markerstick_geometry,
     vd,
+    vd_band_polygons,
 )
 from multimetricdiagram.alt import taylor
 
@@ -142,3 +145,23 @@ def test_extract_color_values_and_resolve_limits():
         resolve_color_limits(vals, vmin=30.0, vmax=10.0)
     with pytest.raises(ValueError, match='must be finite'):
         resolve_color_limits(vals, vmin=np.nan, vmax=10.0)
+
+
+def test_gray_hex_contours_and_vd_band_polygons():
+    assert gray_hex(0.0) == '#000000'
+    assert gray_hex(1.0) == '#ffffff'
+
+    x0, y0 = cc_contour_xy(0.0)
+    assert np.allclose(np.hypot(x0, y0), 1.0)
+    xp, yp = cc_contour_xy(0.5)
+    assert np.all(np.hypot(xp, yp) <= 1.0 + 1e-9)
+    xn, yn = cc_contour_xy(-0.5)
+    assert np.all(np.hypot(xn, yn) >= 1.0 - 1e-9)
+    with pytest.raises(ValueError, match='strictly between -1 and 1'):
+        cc_contour_xy(1.0)
+
+    xs2, _ys2, _c2 = vd_band_polygons(outer_ring=True)
+    xs1, ys1, c1 = vd_band_polygons(outer_ring=False)
+    assert len(xs2) == 2 * len(xs1)
+    assert len(xs1) == len(ys1) == len(c1)
+    assert all(np.max(np.hypot(x, y)) <= 1.0 + 1e-9 for x, y in zip(xs1, ys1))

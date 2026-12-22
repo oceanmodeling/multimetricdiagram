@@ -35,3 +35,24 @@ Taylor diagram with the multimetric diagram's markersticks, labels, and legend (
 ::: multimetricdiagram.alt.taylor.make_fig_axes
 ::: multimetricdiagram.alt.taylor.add_markerstick
 ::: multimetricdiagram.alt.taylor.add_markersticks
+
+---
+
+## Interactive Bokeh Backend
+
+Optional interactive HTML plots (`pip install multimetricdiagram[bokeh]`), loaded only when `multimetricdiagram.bokeh` is imported.
+
+### Multimetric Diagram (`multimetricdiagram.bokeh`)
+
+::: multimetricdiagram.bokeh.make_figure
+::: multimetricdiagram.bokeh.add_markersticks
+::: multimetricdiagram.bokeh.add_markerstick
+::: multimetricdiagram.bokeh.make_colormap
+::: multimetricdiagram.bokeh.save
+::: multimetricdiagram.bokeh.get_polar_figure
+
+### Taylor Diagram (`multimetricdiagram.bokeh.alt.taylor`)
+
+::: multimetricdiagram.bokeh.alt.taylor.make_figure
+::: multimetricdiagram.bokeh.alt.taylor.add_markersticks
+::: multimetricdiagram.bokeh.alt.taylor.add_markerstick

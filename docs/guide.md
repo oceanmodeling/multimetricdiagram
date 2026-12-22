@@ -2,27 +2,51 @@
 
 ## Purposes of Functions
 
-Main functions (`import multimetricdiagram as mmd`):
+=== "Matplotlib"
 
-`calculate_metrics()`
-: Compute metrics from model-observation pairs (scalar or vector)
+    Main functions (`import multimetricdiagram as mmd`):
 
-`make_fig_axes()`
-: Generate figure, main polar axes, legend container axes above
+    `calculate_metrics()`
+    : Compute metrics from model-observation pairs (scalar or vector)
 
-`add_markerstick()`
-: Add markerstick to polar axes, metrics for a model-observation pair
+    `make_fig_axes()`
+    : Generate figure, main polar axes, legend container axes above
 
-`add_markersticks()`
-: Add multiple markersticks at once, optionally colored by a variable with a colorbar
+    `add_markerstick()`
+    : Add markerstick to polar axes, metrics for a model-observation pair
 
-`adjust_markerstick_labels()`
-: Reposition markerstick labels to minimize overlap
+    `add_markersticks()`
+    : Add multiple markersticks at once, optionally colored by a variable with a colorbar
 
-`add_labeledmarker_legend()`
-: Add a marker legend, optionally with text labels on markers
+    `adjust_markerstick_labels()`
+    : Reposition markerstick labels to minimize overlap
 
-The `text_polar()` helper function (see [Helper Functions](#helper-functions) below) is public on purpose, as matplotlib's `ax.text()` with rotation is unreliable on polar axes. The package draws its rotated text (markerstick labels and the text on and around the polar axes) with `text_polar()` instead. It is public so that users can add their own rotated annotations to the diagram the same way.
+    `add_labeledmarker_legend()`
+    : Add a marker legend, optionally with text labels on markers
+
+    The `text_polar()` helper function (see [Helper Functions](#helper-functions) below) is public on purpose, as matplotlib's `ax.text()` with rotation is unreliable on polar axes. The package draws its rotated text (markerstick labels and the text on and around the polar axes) with `text_polar()` instead. It is public so that users can add their own rotated annotations to the diagram the same way.
+
+=== "Bokeh"
+
+    Main functions (`from multimetricdiagram import bokeh as mmd_bokeh`):
+
+    `calculate_metrics()` *(from top-level `multimetricdiagram`)*
+    : Compute metrics from model-observation pairs (scalar or vector)
+
+    `make_figure()`
+    : Create an interactive 1:1 Bokeh multimetric diagram figure (with optional MSD/OSD grayscale bar key)
+
+    `add_markersticks()` / `add_markerstick()`
+    : Add one or a group of markersticks as a `ColumnDataSource` with hover tooltips, optional colormapping, and click-to-hide legend entry
+
+    `make_colormap()`
+    : Create a shared `BokehColorMap` to color markersticks across one or more groups with a single colorbar
+
+    `save()`
+    : Save a Bokeh multimetric diagram as a standalone HTML file
+
+    `get_polar_figure()`
+    : Return the inner polar Bokeh figure from either a figure or a `Column` layout
 
 ### Metrics & Circular Variables
 
@@ -49,6 +73,10 @@ The Taylor diagram's `make_fig_axes()` (`multimetricdiagram.alt.taylor`) works t
 **Pattern-only diagram.** For comparisons where bias is not of interest, or is presented separately, pass `patternonly=True` to both `calculate_metrics()` and `make_fig_axes()` (see [Ex 3](examples.md#ex-3-pattern-only-diagram)). The markers then have no sticks; `make_fig_axes()` omits the two markerstick keys, and its radial label is `URMSD/SDQ` alone, in the same place as that line of the default `RMSD/SDQ, URMSD/SDQ` label. With `return_artists=True`, `'markerstick_keys'` is an empty list. Mismatches are caught: `make_fig_axes(patternonly=True)` raises an error if any dict in `metrics` has `MB` ≠ 0, and so do `add_markerstick()` and `add_markersticks()` on a pattern-only diagram, before anything is drawn; on a default diagram they warn for a metrics dict with `MB` = 0 (as from `calculate_metrics(patternonly=True)`), which has no stick. The Taylor diagram's functions have the same option, with the same meaning (see [Ex 8](examples.md#ex-8-taylor-diagram)).
 
 The `**overrides` are settings that replace the defaults: `figsize_inch`, `margins_t_b_l_r_inch`, `vgap_legend_rel_polar_inch`, `fontsize`, and the dicts `grid_info` and `vdcc_info` (e.g. line widths of gridlines and CC contours). See its docstring in the [API Reference](reference/python-api.md) for the valid keys; an unknown name raises an error that lists them. With `return_artists=True` it also returns a dict of the background artists, for fine-tuning (see [Notes About the Code](#notes-about-the-code)).
+
+### Interactive Bokeh Backend
+
+An optional interactive backend is available under `multimetricdiagram.bokeh` (with Taylor diagrams under `multimetricdiagram.bokeh.alt.taylor`) when installed with `pip install multimetricdiagram[bokeh]`. It shares the same underlying geometry, validation, `outer_ring` / `left_quadrant` rules, `markerstick_style` naming, built-in colormaps (`'brightovergray'` default, `'brightovergray_colorblindfriendlier'`, plus Bokeh/Matplotlib/optional `colorcet` palettes), `color_steps`, and `color_by` concepts as the Matplotlib API, while providing zoom/pan, hover tooltips for all metrics, click-to-hide group legends, and standalone HTML export via `save()`.
 
 ## Notes About the Code
 
@@ -94,6 +122,7 @@ src/multimetricdiagram/
     _text.py         text_polar() (helper; also public)
     _defaults.py     shared default style values
     alt/             other material, including Taylor diagrams (multimetricdiagram.alt.taylor)
+    bokeh/           optional interactive Bokeh backend (mmd.bokeh, mmd.bokeh.alt.taylor)
 ```
 
 Outside `src/`, `usage_examples/` holds the runnable usage examples and `docs/` the documentation source and figures; neither is installed with the package.

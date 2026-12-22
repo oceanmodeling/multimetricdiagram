@@ -47,6 +47,12 @@ TAYLOR_REQUIRED_METRICS = frozenset(
 
 _NICE_STEPS = (1.0, 2.0, 2.5, 5.0, 10.0)
 
+DEFAULT_VD_STEPS = np.linspace(0.0, 1.0, 11) ** 2
+DEFAULT_VD_GRAY_MIN = 0.5
+DEFAULT_VD_GRAY_MAX = 0.95
+DEFAULT_CC_POS = np.arange(0.1, 1.0, 0.1)
+DEFAULT_CC_NEG = np.arange(-0.9, 0.0, 0.1)
+
 
 class MarkerStickGeometry(NamedTuple):
     """Polar and Cartesian markerstick coordinates derived from a metrics dict."""
@@ -409,6 +415,101 @@ def msd_on_osd_ticks(vd_steps: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     tick_x = np.concatenate((x_left, x_right[1:]))
     tick_k = np.concatenate((k_left, k_right[1:]))
     return tick_x, tick_k
+
+
+def gray_hex(level: float) -> str:
+    """Convert a grayscale fraction in [0, 1] to a '#rrggbb' hex string."""
+    channel = round(float(np.clip(level, 0.0, 1.0)) * 255)
+    return f'#{channel:02x}{channel:02x}{channel:02x}'
+
+
+def cc_contour_xy(level: float, n_half: int = 200) -> tuple[np.ndarray, np.ndarray]:
+    """Analytic Cartesian (x, y) coordinates for a constant-CC contour across [-45°, 225°]."""
+    if not -1.0 < level < 1.0:
+        raise ValueError(f'CC contour level must be strictly between -1 and 1, got {level!r}')
+    if level == 0.0:
+        theta = np.deg2rad(np.linspace(THETA_MIN_DEG, THETA_MAX_DEG, 2 * n_half - 1))
+        return np.cos(theta), np.sin(theta)
+
+    # cluster points near alpha = 0 (theta = -45°) where the curve bends sharply toward r = 1
+    alpha = np.linspace(0.0, 1.0, n_half) ** 2
+    theta_right = np.deg2rad(THETA_MIN_DEG + 135.0 * alpha)
+    r = np.empty_like(alpha)
+    r[0] = 1.0
+    with np.errstate(under='ignore'):
+        if level > 0.0:
+            r[1:] = np.sqrt(np.maximum(0.0, 1.0 - level ** (1.0 / alpha[1:])))
+        else:
+            r[1:] = np.sqrt(1.0 + (-level) ** (1.0 / alpha[1:]))
+    x_right = r * np.cos(theta_right)
+    y_right = r * np.sin(theta_right)
+    # mirror across x = 0 so the contour is a single polyline from -45° to 225°
+    x = np.concatenate((x_right, -x_right[-2::-1]))
+    y = np.concatenate((y_right, y_right[-2::-1]))
+    return x, y
+
+
+def _vd_curve_right(
+    v: float, inner: bool, beta: np.ndarray, theta_rad: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Right-half constant-|VD| boundary curve from theta = 90° (beta=0) to -45° (beta=1)."""
+    if v <= 0.0:
+        if inner:
+            return np.array([0.0, 0.0]), np.array([1.0, 0.0])
+        x_arc = R_MAX * np.cos(theta_rad)
+        y_arc = R_MAX * np.sin(theta_rad)
+        return np.concatenate(([0.0], x_arc)), np.concatenate(([1.0], y_arc))
+    if v >= 1.0:
+        return np.cos(theta_rad), np.sin(theta_rad)
+
+    s = 1.0 - v
+    r = np.empty_like(beta)
+    r[0] = 1.0
+    with np.errstate(under='ignore'):
+        power = s ** (1.0 / beta[1:])
+    r[1:] = np.sqrt(np.maximum(0.0, 1.0 - power)) if inner else np.sqrt(1.0 + power)
+    return r * np.cos(theta_rad), r * np.sin(theta_rad)
+
+
+def vd_band_polygons(
+    vd_steps: np.ndarray = DEFAULT_VD_STEPS,
+    gray_min: float = DEFAULT_VD_GRAY_MIN,
+    gray_max: float = DEFAULT_VD_GRAY_MAX,
+    n_pts: int = 160,
+    *,
+    outer_ring: bool = True,
+) -> tuple[list[np.ndarray], list[np.ndarray], list[str]]:
+    """Analytic Cartesian polygons (xs, ys, hex_colors) for the discrete |VD| gray bands."""
+    steps = np.asarray(vd_steps, dtype=float)
+    n_bins = len(steps) - 1
+    gray_steps = np.linspace(gray_max, gray_min, n_bins)
+    beta = np.linspace(0.0, 1.0, n_pts) ** 2
+    theta_rad = np.deg2rad(90.0 - 135.0 * beta)
+    rings = (True, False) if outer_ring else (True,)
+
+    xs_list: list[np.ndarray] = []
+    ys_list: list[np.ndarray] = []
+    colors: list[str] = []
+
+    for j in range(n_bins):
+        v_lo = float(steps[j])
+        v_hi = float(steps[j + 1])
+        color = gray_hex(float(gray_steps[j]))
+        for inner in rings:
+            x_lo, y_lo = _vd_curve_right(v_lo, inner, beta, theta_rad)
+            x_hi, y_hi = _vd_curve_right(v_hi, inner, beta, theta_rad)
+            x_poly = np.concatenate((x_lo, x_hi[::-1]))
+            y_poly = np.concatenate((y_lo, y_hi[::-1]))
+            # right half
+            xs_list.append(x_poly)
+            ys_list.append(y_poly)
+            colors.append(color)
+            # left half (mirror across x = 0)
+            xs_list.append(-x_poly[::-1])
+            ys_list.append(y_poly[::-1])
+            colors.append(color)
+
+    return xs_list, ys_list, colors
 
 
 def normalize_metrics_input(

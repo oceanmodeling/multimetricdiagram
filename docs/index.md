@@ -24,18 +24,36 @@ For each pair, a single **markerstick** on the plot conveys five metrics:
 
 ## At a Glance
 
-See [Usage Examples](examples.md) for the full set of examples and [Diagram Elements](diagram-elements.md) for definitions.
+`multimetricdiagram` provides both a **Matplotlib** backend for publication-ready static figures and an optional interactive **Bokeh** backend with hover tooltips, zoom/pan, and click-to-hide legends. See [Usage Examples](examples.md) for the full set of examples and [Diagram Elements](diagram-elements.md) for definitions.
 
-![Multimetric diagram showing near-surface and near-bottom temperature comparisons](assets/example5.png)
+=== "Matplotlib"
+
+    ![Multimetric diagram showing near-surface and near-bottom temperature comparisons](assets/example5.png)
+
+=== "Bokeh"
+
+    <iframe
+      src="assets/example_bokeh5.html"
+      width="100%"
+      height="780"
+      style="border:none;"
+      loading="lazy">
+    </iframe>
 
 ## Installation
 
-Requires Python 3.11 or later. Dependencies: `numpy` 1.26 or later, `matplotlib` 3.8 or later.
+Requires Python 3.11 or later. Dependencies: `numpy` 1.26 or later, `matplotlib` 3.8 or later. For the interactive Bokeh backend, install the optional `bokeh` extra (`bokeh` 3.3 or later).
 
 === "PyPI"
 
     ```bash
     pip install multimetricdiagram
+    ```
+
+    With interactive Bokeh support:
+
+    ```bash
+    pip install "multimetricdiagram[bokeh]"
     ```
 
 === "Conda / Mamba"
@@ -52,6 +70,12 @@ Requires Python 3.11 or later. Dependencies: `numpy` 1.26 or later, `matplotlib`
     pip install -e .
     ```
 
+    With Bokeh support:
+
+    ```bash
+    pip install -e ".[bokeh]"
+    ```
+
     With conda: install the dependencies from conda-forge, then the package without dependencies:
 
     ```bash
@@ -61,9 +85,18 @@ Requires Python 3.11 or later. Dependencies: `numpy` 1.26 or later, `matplotlib`
 
 The usage examples assume the package is imported as:
 
-```python
-import multimetricdiagram as mmd
-```
+=== "Matplotlib"
+
+    ```python
+    import multimetricdiagram as mmd
+    ```
+
+=== "Bokeh"
+
+    ```python
+    import multimetricdiagram as mmd
+    from multimetricdiagram import bokeh as mmd_bokeh
+    ```
 
 ## Acknowledgments
 
