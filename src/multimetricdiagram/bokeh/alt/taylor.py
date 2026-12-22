@@ -20,6 +20,7 @@ from ..._geometry import (
     taylor_markerstick_geometry,
 )
 from ...alt.taylor.metrics import calculate_metrics
+from ...markerstick import _warn_if_zero_bias
 from ..figure import _create_blank_canvas, _resolve_fontsize
 from ..markerstick import (
     BokehColorMap,
@@ -221,6 +222,10 @@ def add_markersticks(
         )
         for m in metrics_list
     ]
+    for m in metrics_list:
+        _warn_if_zero_bias(
+            options['patternonly'], m['MBonOSD'], stacklevel=2, make_fn_name='make_figure'
+        )
     if options['normalized']:
         metric_tooltips = [
             ('RMSD/OSD', '@RMSDonOSD{0.000}'),

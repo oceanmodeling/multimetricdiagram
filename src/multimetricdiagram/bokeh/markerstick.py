@@ -395,7 +395,7 @@ def add_markersticks(
         for m in metrics_list
     ]
     for m in metrics_list:
-        _warn_if_zero_bias(patternonly, m['MBonSDQ'], stacklevel=2)
+        _warn_if_zero_bias(patternonly, m['MBonSDQ'], stacklevel=2, make_fn_name='make_figure')
     tooltips = (
         tuple(item for item in _DEFAULT_HOVER_METRICS if item[0] not in ('RMSD/SDQ', 'MB/SDQ'))
         if patternonly

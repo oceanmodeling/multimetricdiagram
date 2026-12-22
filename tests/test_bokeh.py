@@ -206,9 +206,9 @@ def test_bokeh_mmd_patternonly():
     with pytest.raises(ValueError, match='pattern-only'):
         mmd_bokeh.add_markersticks(fig_po, [biased])
 
-    # non-patternonly diagram warns for MB == 0
+    # non-patternonly diagram warns for MB == 0 and mentions make_figure(patternonly=True)
     fig_norm = mmd_bokeh.make_figure([pat])
-    with pytest.warns(UserWarning, match='MB = 0'):
+    with pytest.warns(UserWarning, match=r'make_figure\(patternonly=True\)'):
         mmd_bokeh.add_markersticks(fig_norm, [pat])
 
 
@@ -254,6 +254,11 @@ def test_bokeh_taylor_auto_left_quadrant_patternonly_and_unnormalized():
     assert len(res_pat.source.data['x0']) == 3
     with pytest.raises(ValueError, match='patternonly=True'):
         bokeh_taylor.make_figure(pos, patternonly=True)
+
+    # non-patternonly Taylor diagram warns for MB == 0 and mentions make_figure(patternonly=True)
+    fig_t_norm = bokeh_taylor.make_figure(pat)
+    with pytest.warns(UserWarning, match=r'make_figure\(patternonly=True\)'):
+        bokeh_taylor.add_markersticks(fig_t_norm, pat)
 
     osd = float(pos[0]['OSD'])
     fig_unnorm = bokeh_taylor.make_figure(
@@ -311,16 +316,28 @@ def test_bokeh_edge_cases_and_validation():
     with pytest.raises(ValueError, match='finite'):
         mmd_bokeh.make_colormap(np.nan, 1.0)
 
-    # sequence line_dash, explicit string facecolor, colormapped patternonly legend
+    # sequence line_dash, Matplotlib colors ('0.3', 'C0', 'tab:blue'), facecolors over filled=True,
+    # and color_by='RMSD' added to hover tooltips when not already shown
     fig_po = mmd_bokeh.make_figure(pat_metrics, patternonly=True)
     mmd_bokeh.add_markersticks(
         fig_po,
         pat_metrics,
         labels=['A'],
         group='Colored Pattern',
-        color_by='DIAS',
-        markerstick_style={'line_dash': [4, 2], 'facecolor': 'blue'},
+        color_by='RMSD',
+        markerstick_style={'line_dash': [4, 2], 'facecolor': 'tab:blue', 'filled': True},
     )
+    mmd_bokeh.add_markersticks(
+        fig_tall,
+        pos_metrics,
+        markerstick_style={'color': '0.3', 'marker': 'o', 'facecolors': 'C0', 'filled': True},
+    )
+
+    # unsupported markerstick_style keys and unsupported markers raise ValueError
+    with pytest.raises(ValueError, match='not supported by Bokeh backend'):
+        mmd_bokeh.add_markersticks(fig_tall, pos_metrics, markerstick_style={'zorder': 5})
+    with pytest.raises(ValueError, match='not supported by the Bokeh backend'):
+        mmd_bokeh.add_markersticks(fig_tall, pos_metrics, markerstick_style={'marker': '>'})
 
     # labels, hover_data, and single-markerstick input validation
     with pytest.raises(TypeError, match='labels must be a sequence'):

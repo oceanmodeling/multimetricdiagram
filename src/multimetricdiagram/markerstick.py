@@ -51,13 +51,19 @@ _COLORBAR_ATTR = '_mmd_colorbar_info'
 _MISSING_COLOR = 'black'
 
 
-def _warn_if_zero_bias(patternonly: bool | None, mb: float, stacklevel: int) -> None:
+def _warn_if_zero_bias(
+    patternonly: bool | None,
+    mb: float,
+    stacklevel: int,
+    *,
+    make_fn_name: str = 'make_fig_axes',
+) -> None:
     """UserWarning for MB = 0 on a diagram that is not pattern-only (patternonly False); none
     if patternonly is None (axes not from make_fig_axes()). stacklevel counts from here."""
     if patternonly is False and mb == 0:
         warnings.warn(
             "metrics has MB = 0 (as from calculate_metrics(patternonly=True)), so there is no "
-            "stick; for a pattern-only diagram use make_fig_axes(patternonly=True)",
+            f"stick; for a pattern-only diagram use {make_fn_name}(patternonly=True)",
             UserWarning,
             stacklevel=stacklevel + 1,
         )
