@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip('bokeh')
 
-from bokeh.models import ColorBar, Legend
+from bokeh.models import ColorBar, HoverTool, Legend
 
 import multimetricdiagram as mmd
 from multimetricdiagram import bokeh as mmd_bokeh
@@ -317,9 +317,9 @@ def test_bokeh_edge_cases_and_validation():
         mmd_bokeh.make_colormap(np.nan, 1.0)
 
     # sequence line_dash, Matplotlib colors ('0.3', 'C0', 'tab:blue'), facecolors over filled=True,
-    # and color_by='RMSD' added to hover tooltips when not already shown
+    # facecolors='none' -> None fill, and color_by='RMSD' added to hover tooltips when not shown
     fig_po = mmd_bokeh.make_figure(pat_metrics, patternonly=True)
-    mmd_bokeh.add_markersticks(
+    res_po = mmd_bokeh.add_markersticks(
         fig_po,
         pat_metrics,
         labels=['A'],
@@ -327,6 +327,20 @@ def test_bokeh_edge_cases_and_validation():
         color_by='RMSD',
         markerstick_style={'line_dash': [4, 2], 'facecolor': 'tab:blue', 'filled': True},
     )
+    polar_po = mmd_bokeh.get_polar_figure(fig_po)
+    po_hover = [
+        t
+        for t in polar_po.tools
+        if isinstance(t, HoverTool) and res_po.markers in (t.renderers or [])
+    ]
+    assert len(po_hover) == 1
+    assert ('RMSD', '@_color_value{0.000}') in po_hover[0].tooltips
+    res_none = mmd_bokeh.add_markersticks(
+        fig_tall,
+        pos_metrics,
+        markerstick_style={'color': '0.3', 'marker': 'o', 'facecolors': 'none', 'filled': True},
+    )
+    assert res_none.markers.glyph.fill_color is None
     mmd_bokeh.add_markersticks(
         fig_tall,
         pos_metrics,

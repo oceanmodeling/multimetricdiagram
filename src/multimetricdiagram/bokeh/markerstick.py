@@ -498,7 +498,11 @@ def _resolve_bokeh_style(markerstick_style: Mapping[str, Any] | None) -> dict[st
             raw.get('fill_color', raw.get('facecolors', raw.get('facecolor', None))),
         ),
     )
-    fill_color = None if fill_raw is None else to_hex(fill_raw, keep_alpha=True)
+    fill_color = (
+        None
+        if fill_raw is None or (isinstance(fill_raw, str) and fill_raw.lower() == 'none')
+        else to_hex(fill_raw, keep_alpha=True)
+    )
 
     return {
         'marker': marker,
