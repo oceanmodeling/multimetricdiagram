@@ -18,7 +18,7 @@ from ._geometry import msd_on_osd_ticks
 from ._geometry import resolve_outer_ring as _outer_ring
 from ._geometry import vd as _vd
 from ._text import text_polar
-from .labels import _OBSTACLE_GID
+from .labels import _GRIDLINE_GID, _OBSTACLE_GID
 from .markerstick import (
     _FONTSIZE_ATTR,
     _GRAYSCALE_BAR_AX_ATTR,
@@ -340,6 +340,7 @@ def _draw_polar_grid_and_reference_lines(ax_polar, r_max, fontsize, grid_info, n
                 color="black",
                 linewidth=grid_info["circlegrids_lw"],
                 zorder=grid_info["circlegrids_zo"],
+                gid=_GRIDLINE_GID,
             )
 
     # dashed radials at 22.5° and 157.5°: VS and CC contribute equally to
@@ -353,6 +354,7 @@ def _draw_polar_grid_and_reference_lines(ax_polar, r_max, fontsize, grid_info, n
             linestyle="--",
             linewidth=grid_info["radials_vsccequal_lw"],
             zorder=grid_info["radials_vsccequal_zo"],
+            gid=_GRIDLINE_GID,
         )
 
     # vertical line at 90°: MSD == OSD
@@ -363,6 +365,7 @@ def _draw_polar_grid_and_reference_lines(ax_polar, r_max, fontsize, grid_info, n
         linestyle="-",
         linewidth=grid_info["vertical_msdosdequal_lw"],
         zorder=grid_info["vertical_msdosdequal_zo"],
+        gid=_GRIDLINE_GID,
     )
 
     # its continuation below the origin, at 270°
@@ -373,6 +376,7 @@ def _draw_polar_grid_and_reference_lines(ax_polar, r_max, fontsize, grid_info, n
         linestyle="-",
         linewidth=grid_info["vertical_msdosdequal_lw"],
         zorder=grid_info["vertical_msdosdequal_zo"],
+        gid=_GRIDLINE_GID,
         clip_on=False,
     )
 
