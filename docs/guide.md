@@ -2,27 +2,51 @@
 
 ## Purposes of Functions
 
-Main functions (`import multimetricdiagram as mmd`):
+=== "Matplotlib"
 
-`calculate_metrics()`
-: Compute metrics from model-observation pairs (scalar or vector)
+    Main functions (`import multimetricdiagram as mmd`):
 
-`make_fig_axes()`
-: Generate figure, main polar axes, legend container axes above
+    `calculate_metrics()`
+    : Compute metrics from model-observation pairs (scalar or vector)
 
-`add_markerstick()`
-: Add markerstick to polar axes, metrics for a model-observation pair
+    `make_fig_axes()`
+    : Generate figure, main polar axes, legend container axes above
 
-`add_markersticks()`
-: Add multiple markersticks at once, optionally colored by a variable with a colorbar
+    `add_markerstick()`
+    : Add markerstick to polar axes, metrics for a model-observation pair
 
-`adjust_markerstick_labels()`
-: Reposition markerstick labels to minimize overlap
+    `add_markersticks()`
+    : Add multiple markersticks at once, optionally colored by a variable with a colorbar
 
-`add_labeledmarker_legend()`
-: Add a marker legend, optionally with text labels on markers
+    `adjust_markerstick_labels()`
+    : Reposition markerstick labels to minimize overlap
 
-The `text_polar()` helper function (see [Helper Functions](#helper-functions) below) is public on purpose, as matplotlib's `ax.text()` with rotation is unreliable on polar axes. The package draws its rotated text (markerstick labels and the text on and around the polar axes) with `text_polar()` instead. It is public so that users can add their own rotated annotations to the diagram the same way.
+    `add_labeledmarker_legend()`
+    : Add a marker legend, optionally with text labels on markers
+
+    The `text_polar()` helper function (see [Helper Functions](#helper-functions) below) is public on purpose, as matplotlib's `ax.text()` with rotation is unreliable on polar axes. The package draws its rotated text (markerstick labels and the text on and around the polar axes) with `text_polar()` instead. It is public so that users can add their own rotated annotations to the diagram the same way.
+
+=== "Bokeh"
+
+    Main functions (`from multimetricdiagram import bokeh as mmd_bokeh`):
+
+    `calculate_metrics()` *(from top-level `multimetricdiagram`)*
+    : Compute metrics from model-observation pairs (scalar or vector)
+
+    `make_figure()`
+    : Create an interactive 1:1 Bokeh multimetric diagram figure (with optional MSD/OSD grayscale bar key)
+
+    `add_markersticks()` / `add_markerstick()`
+    : Add one or a group of markersticks as a `ColumnDataSource` with hover tooltips, optional colormapping, and click-to-hide legend entry
+
+    `make_colormap()`
+    : Create a shared `BokehColorMap` to color markersticks across one or more groups with a single colorbar
+
+    `save()`
+    : Save a Bokeh multimetric diagram as a standalone HTML file
+
+    `get_polar_figure()`
+    : Return the inner polar Bokeh figure from either a figure or a `Column` layout
 
 ### Metrics & Circular Variables
 

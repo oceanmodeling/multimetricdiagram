@@ -1,9 +1,9 @@
 # Usage Examples
 
-!!! tip "DPI"
-    Save Matplotlib figures at `dpi=300` or more for clear images (the layout does not depend on `dpi`; matplotlib's default is 100 dpi). Interactive Bokeh examples are also shown alongside the Matplotlib versions where applicable (install with `pip install "multimetricdiagram[bokeh]"`).
+!!! tip "DPI & Interactive Output"
+    For Matplotlib, save figures at `dpi=300` or more for clear images (the layout does not depend on `dpi`; matplotlib's default is 100 dpi). For interactive web output with hover tooltips, zoom/pan, and click-to-hide legends (install with `pip install "multimetricdiagram[bokeh]"`), switch to the **Bokeh** tab on any example below (switching one tab switches all tabs across the page).
 
-The examples use these lists, one entry per station: `stnslist` (station names), `depth` (bottom depths), `TempSurfaceMod`/`TempSurfaceObs` and `TempBottomMod`/`TempBottomObs` (temperature time series, arrays of shape `(n,)`), and `CurrentSurfaceMod`/`CurrentSurfaceObs` (velocity time series, arrays of shape `(n, 2)`). Runnable versions are in the `usage_examples` folder: `example1.py` to `example8.py` (Matplotlib) and `example_bokeh1.py`, `example_bokeh3.py`, `example_bokeh5.py` to `example_bokeh8.py` (Bokeh), with synthetic data from `example_data.py`. Run them from that folder, e.g. `python example1.py` or `python example_bokeh1.py`; each saves its plot there (`example1.png`, `example_bokeh1.html`, ...).
+The examples use these lists, one entry per station: `stnslist` (station names), `depth` (bottom depths), `TempSurfaceMod`/`TempSurfaceObs` and `TempBottomMod`/`TempBottomObs` (temperature time series, arrays of shape `(n,)`), and `CurrentSurfaceMod`/`CurrentSurfaceObs` (velocity time series, arrays of shape `(n, 2)`). Runnable versions are in the `usage_examples` folder: `example1.py` to `example8.py` (Matplotlib) and `example_bokeh1.py`, `example_bokeh3.py` to `example_bokeh8.py` (Bokeh), with synthetic data from `example_data.py`. Run them from that folder, e.g. `python example1.py` or `python example_bokeh1.py`; each saves its plot there (`example1.png`, `example_bokeh1.html`, ...).
 
 In every example the metrics are computed first, then passed to `make_fig_axes()` (Matplotlib) or `make_figure()` (Bokeh). In Ex 1 to 7 it uses them to omit the diagram's outer ring (CC < 0) when no CC is negative, which leaves more room for the markersticks. In Ex 8 it uses them in the same way for the Taylor diagram's left quadrant (CC < 0).
 
@@ -50,19 +50,43 @@ One group of model-observation pairs; default marker style, no marker labels; le
 
 Same as Ex 1, but: one label per markerstick; labeledmarker legend.
 
-```python
-import multimetricdiagram as mmd
+=== "Matplotlib"
 
-metrics = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)]
-fig, ax_polar, ax_legend = mmd.make_fig_axes(metrics)
-for stn, m in zip(stnslist, metrics):
-    mmd.add_markerstick(ax_polar, m, label_info={'text': stn})
-legend_entry = {'label': 'Near-Surface Temperature', 'label_info': {'text': 'StnID'}}
-mmd.add_labeledmarker_legend(ax_legend, legend_entry, loc='center')
-fig.savefig('example2.png', dpi=300)
-```
+    ```python
+    import multimetricdiagram as mmd
 
-![Example 2: Single group with one label per markerstick and labeled-marker legend](assets/example2.png)
+    metrics = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)]
+    fig, ax_polar, ax_legend = mmd.make_fig_axes(metrics)
+    for stn, m in zip(stnslist, metrics):
+        mmd.add_markerstick(ax_polar, m, label_info={'text': stn})
+    legend_entry = {'label': 'Near-Surface Temperature', 'label_info': {'text': 'StnID'}}
+    mmd.add_labeledmarker_legend(ax_legend, legend_entry, loc='center')
+    fig.savefig('example2.png', dpi=300)
+    ```
+
+    ![Example 2: Single group with one label per markerstick and labeled-marker legend](assets/example2.png)
+
+=== "Bokeh"
+
+    In Bokeh, per-markerstick labels are displayed interactively via hover tooltips by passing `labels=stnslist` to `add_markersticks()` (same code and plot as Ex 1), so static text labels around markers are not needed.
+
+    ```python
+    import multimetricdiagram as mmd
+    from multimetricdiagram import bokeh as mmd_bokeh
+
+    metrics = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempSurfaceMod, TempSurfaceObs)]
+    fig = mmd_bokeh.make_figure(metrics, title='Near-Surface Temperature')
+    mmd_bokeh.add_markersticks(fig, metrics, labels=stnslist, group='Near-Surface Temperature')
+    mmd_bokeh.save(fig, 'example_bokeh1.html', title='Multimetric Diagram - Ex 1')
+    ```
+
+    <iframe
+      src="assets/example_bokeh1.html"
+      width="100%"
+      height="780"
+      style="border:none;"
+      loading="lazy">
+    </iframe>
 
 ## Ex 3: Pattern-Only Diagram
 
@@ -116,30 +140,59 @@ Same as Ex 2, but pattern-only: `patternonly=True` in `calculate_metrics()` and 
 
 Same as Ex 2, but: near-bottom temperature; two labels per markerstick; custom markerstick style; legend at lower left on polar axes. The outer ring is kept because one CC is negative (station D04).
 
-```python
-import multimetricdiagram as mmd
+=== "Matplotlib"
 
-metrics = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempBottomMod, TempBottomObs)]
-fig, ax_polar, _ = mmd.make_fig_axes(metrics)  # legend axes not used
-style = {'marker': 's', 'color': 'b'}
-for stn, z, m in zip(stnslist, depth, metrics):
-    labels = [{'text': stn, 'position': 'beside'}, {'text': z, 'position': 'inside'}]
-    mmd.add_markerstick(ax_polar, m, markerstick_style=style, label_info=labels)
-legend_labels = [
-    {'text': 'StnID', 'position': 'beside'},
-    {'text': 'Depth [m]', 'position': 'inside'},
-]
-legend_entry = {
-    'label': 'Near-Bottom Temperature',
-    'markerstick_style': style,
-    'label_info': legend_labels,
-}
-# legend inside the diagram: its upper-left corner at (0.02, 0.42), in fractions of ax_polar
-mmd.add_labeledmarker_legend(ax_polar, legend_entry, loc='upper left', bbox_to_anchor=(0.02, 0.42))
-fig.savefig('example4.png', dpi=300)
-```
+    ```python
+    import multimetricdiagram as mmd
 
-![Example 4: Near-bottom temperature with two labels per markerstick, custom style, and legend on polar axes](assets/example4.png)
+    metrics = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempBottomMod, TempBottomObs)]
+    fig, ax_polar, _ = mmd.make_fig_axes(metrics)  # legend axes not used
+    style = {'marker': 's', 'color': 'b'}
+    for stn, z, m in zip(stnslist, depth, metrics):
+        labels = [{'text': stn, 'position': 'beside'}, {'text': z, 'position': 'inside'}]
+        mmd.add_markerstick(ax_polar, m, markerstick_style=style, label_info=labels)
+    legend_labels = [
+        {'text': 'StnID', 'position': 'beside'},
+        {'text': 'Depth [m]', 'position': 'inside'},
+    ]
+    legend_entry = {
+        'label': 'Near-Bottom Temperature',
+        'markerstick_style': style,
+        'label_info': legend_labels,
+    }
+    # legend inside the diagram: its upper-left corner at (0.02, 0.42), in fractions of ax_polar
+    mmd.add_labeledmarker_legend(ax_polar, legend_entry, loc='upper left', bbox_to_anchor=(0.02, 0.42))
+    fig.savefig('example4.png', dpi=300)
+    ```
+
+    ![Example 4: Near-bottom temperature with two labels per markerstick, custom style, and legend on polar axes](assets/example4.png)
+
+=== "Bokeh"
+
+    ```python
+    import multimetricdiagram as mmd
+    from multimetricdiagram import bokeh as mmd_bokeh
+
+    metrics = [mmd.calculate_metrics(mod, obs) for mod, obs in zip(TempBottomMod, TempBottomObs)]
+    fig = mmd_bokeh.make_figure(metrics, title='Near-Bottom Temperature')
+    mmd_bokeh.add_markersticks(
+        fig,
+        metrics,
+        labels=stnslist,
+        group='Near-Bottom Temperature',
+        markerstick_style={'marker': 's', 'color': 'b'},
+        hover_data={'Depth [m]': depth},
+    )
+    mmd_bokeh.save(fig, 'example_bokeh4.html', title='Multimetric Diagram - Ex 4')
+    ```
+
+    <iframe
+      src="assets/example_bokeh4.html"
+      width="100%"
+      height="780"
+      style="border:none;"
+      loading="lazy">
+    </iframe>
 
 ## Ex 5: Two Groups Superposed on One Diagram
 
@@ -418,7 +471,7 @@ Same as Ex 2, but on a Taylor diagram (`multimetricdiagram.alt.taylor` for Matpl
     <iframe
       src="assets/example_bokeh8_patternonly.html"
       width="100%"
-      height="620"
+      height="740"
       style="border:none;"
       loading="lazy">
     </iframe>
@@ -428,7 +481,7 @@ Same as Ex 2, but on a Taylor diagram (`multimetricdiagram.alt.taylor` for Matpl
     <iframe
       src="assets/example_bokeh8.html"
       width="100%"
-      height="620"
+      height="740"
       style="border:none;"
       loading="lazy">
     </iframe>
