@@ -15,6 +15,9 @@ from .markerstick import MarkerSticks
 
 _LEADER_GID = 'multimetricdiagram-leader'  # marks leader lines, so a repeat call can replace them
 _OBSTACLE_GID = 'multimetricdiagram-obstacle'  # fixed artists that labels avoid
+_GRIDLINE_GID = 'multimetricdiagram-gridline'  # gridlines that leader lines don't run along
+_GRIDLINE_ANGLE = 15  # deg; a leader line at a smaller angle to a gridline runs along it
+_GRIDLINE_GAP_PT = 1.5  # smallest gap, points, between a leader line and such a gridline
 _RINGS = 12  # rings of candidate spots around a marker, from min_distance to max_distance
 _DIRECTIONS = 32  # candidate spots per ring, at equally spaced angles
 
@@ -39,8 +42,10 @@ def adjust_markerstick_labels(
     'multimetricdiagram-obstacle', which make_fig_axes() (either diagram) gives its star and
     the text it draws on and around the polar axes (and the multimetric diagram its markerstick
     keys); tag other artists the same way to keep labels off them. Lines with a linestyle are
-    avoided as drawn, other artists by their bounding box; gridlines and shading are not
-    avoided.
+    avoided as drawn, other artists by their bounding box. Labels may lie on gridlines,
+    contours and shading. Leader lines may cross gridlines but not run along them: the straight
+    lines and circles that make_fig_axes() draws (either diagram), unless hidden; not the white
+    CC contours or white r = 1 circle.
 
     Every label, kept or moved, must lie wholly inside the plotted sector of the polar axes
     (between its theta limits and within its r-limit), with the same margin.
@@ -53,12 +58,12 @@ def adjust_markerstick_labels(
     become obstacles for the rest. The others, in order, each take a clear spot (checked the
     same way, but with the margin from their own marker and stick too, and against kept and
     earlier moved labels) among spots tried in rings around the marker, from min_distance to
-    max_distance out, else anywhere in the axes: first a spot whose leader line crosses no
-    other marker, stick, label or earlier leader line and keeps clear of its own stick (by half
-    the stick's linewidth plus the margin, beyond the margin around its marker), next one whose
-    leader line at least keeps clear of its own stick, then the one with the shortest leader
-    line, then the nearest. If no spot is clear, a label takes the one that overlaps the fewest
-    things, and one UserWarning names it. Where a moved label ends up
+    max_distance out, else anywhere in the axes: first a spot whose leader line crosses no other
+    marker, stick, label or earlier leader line, keeps clear of its own stick (by half the
+    stick's linewidth plus the margin, beyond the margin around its marker) and does not run
+    along a gridline, next one whose leader line at least does the last two, then the one with
+    the shortest leader line, then the nearest. If no spot is clear, a label takes the one that
+    overlaps the fewest things, and one UserWarning names it. Where a moved label ends up
     depends on its size, not on its 'position' or offsets. Labels keep their rotation, and a
     moved label gets a leader line if its final box does not contain its marker. Call once,
     after all add_markerstick() calls (it needs every marker, stick and label at once); a repeat
@@ -158,7 +163,7 @@ def adjust_markerstick_labels(
         obstacle_lines,
         max(xmargin, ymargin),
         renderer,
-    )
+    )._replace(gridlines=_gridlines(ax, leader_linewidth, renderer))
     # keep labels that are clear where add_markerstick() put them, in input order
     clear, kept_quads = _clear_labels(labels, label_stick_idx, scene)
     labels = [label for label, keep in zip(labels, clear) if not keep]
@@ -256,14 +261,16 @@ def _obstacles(ax, renderer):
 class _Scene(NamedTuple):
     """What a label's rotated box is tested against: shapes [(owner, convex polygon, growth)],
     their bounding boxes grown by growth + margin (for a quick prefilter), the margin (px),
-    outside(quad), true where a quad grown by the margin leaves the plotted sector, and own,
-    {owner: (marker outline, its growth + margin, stick zones)} for _along_own_stick()."""
+    outside(quad), true where a quad grown by the margin leaves the plotted sector, own,
+    {owner: (marker outline, its growth + margin, stick zones)} for _along_own_stick(), and
+    gridlines, the _gridlines() for _along_gridline()."""
 
     shapes: list
     boxes: np.ndarray
     margin: float
     outside: Callable
     own: dict | None = None
+    gridlines: tuple | None = None
 
 
 def _scene(ax, markers, sticks, obstacle_boxes, obstacle_lines, margin, renderer):
@@ -413,9 +420,9 @@ def _best_spot(quad, owner, anchor, scene, placed, shifts, leaders=()):
     """The best of shifts (nearest first) that leaves the label clear (see _hits(), margin from
     its own marker and stick too): one whose leader line crosses no other markerstick's marker
     or stick, no placed label and no other markerstick's leader in leaders ((owner, segment)
-    pairs) and keeps clear of its own stick (see _along_own_stick()), next one whose leader
-    at least keeps clear of its own stick, then the shortest leader line, then the nearest spot;
-    None if no shift is clear."""
+    pairs) and runs along no line (see _along_line()), next one whose leader at least runs
+    along no line, then the shortest leader line, then the nearest spot; None if no shift is
+    clear."""
     best, best_key = None, None
     center = quad.mean(axis=0)
     half_diag = 0.5 * np.hypot(*np.ptp(quad, axis=0))
@@ -428,7 +435,7 @@ def _best_spot(quad, owner, anchor, scene, placed, shifts, leaders=()):
         if _hits(moved, None, scene, placed):  # a moved label keeps the margin from its own too
             continue
         crosses, length, start = _leader(moved, anchor, owner, scene, placed, leaders)
-        along = crosses and _along_own_stick(np.array([start, anchor]), owner, scene)
+        along = crosses and _along_line(np.array([start, anchor]), owner, scene)
         key = (crosses, along, length, dist)
         if best_key is None or key < best_key:
             best, best_key = d, key
@@ -446,7 +453,8 @@ def _leader(quad, anchor, owner, scene, others, leaders=()):
     """(crosses, length, start) of the leader line from a label's rotated box (display
     corners) to its marker at anchor: start is the nearest point of the box, a corner or an edge
     midpoint, the shortest whose line crosses nothing (see _leader_crosses()), else (then
-    crosses is True) the shortest that keeps clear of its own stick, else the shortest."""
+    crosses is True) the shortest that runs along no line (see _along_line()), else the
+    shortest."""
     center = quad.mean(axis=0)
     u, v = (quad[1] - quad[0]) / 2, (quad[3] - quad[0]) / 2
     lu, lv = np.hypot(*u), np.hypot(*v)
@@ -461,7 +469,7 @@ def _leader(quad, anchor, owner, scene, others, leaders=()):
         segment = np.array([start, anchor])
         if not _leader_crosses(segment, owner, scene, others, leaders):
             return False, float(np.hypot(*(anchor - start))), start
-        if fallback is None and not _along_own_stick(segment, owner, scene):
+        if fallback is None and not _along_line(segment, owner, scene):
             fallback = start
     start = starts[0] if fallback is None else fallback
     return True, float(np.hypot(*(anchor - start))), start
@@ -471,7 +479,7 @@ def _leader_crosses(segment, owner, scene, others, leaders=()):
     """Whether a leader segment (start, anchor; display) crosses another markerstick's marker or
     stick (not owner's), a label box in others, or another markerstick's leader in leaders
     ((owner, segment) pairs; a markerstick's own leaders meet at its marker), or runs along
-    owner's own stick (see _along_own_stick())."""
+    owner's own stick or a gridline (see _along_line())."""
     if _along_own_stick(segment, owner, scene):
         return True
     (x0, y0), (x1, y1) = segment.min(axis=0), segment.max(axis=0)
@@ -483,7 +491,67 @@ def _leader_crosses(segment, owner, scene, others, leaders=()):
             return True
     if any(_convex_overlap(segment, seg) for own, seg in leaders if own != owner):
         return True
-    return any(_convex_overlap(segment, q) for q in others)
+    if any(_convex_overlap(segment, q) for q in others):
+        return True
+    return _along_gridline(segment, owner, scene)
+
+
+def _gridlines(ax, leader_linewidth, renderer):
+    """(segments (k x 2 x 2, display), half widths (k), boxes (k x 4)) of the visible lines on
+    ax with gid _GRIDLINE_GID; half widths include the leader line's and _GRIDLINE_GAP_PT, and
+    boxes (x0, y0, x1, y1) are the segments' bounding boxes grown by them."""
+    segments, half_widths = [np.zeros((0, 2, 2))], [np.zeros(0)]
+    for line in ax.get_lines():
+        width = line.get_linewidth()
+        if line.get_gid() != _GRIDLINE_GID or not line.get_visible() or not width:
+            continue
+        xy = line.get_transform().transform(line.get_xydata())
+        segments.append(np.stack([xy[:-1], xy[1:]], axis=1))
+        half = (width + leader_linewidth) / 2 + _GRIDLINE_GAP_PT
+        half_widths.append(np.full(len(xy) - 1, half * renderer.dpi / 72))
+    segments, half_widths = np.concatenate(segments), np.concatenate(half_widths)
+    drawn = np.ptp(segments, axis=1).any(axis=1)
+    segments, half_widths = segments[drawn], half_widths[drawn]
+    grow = half_widths[:, None]
+    boxes = np.hstack([segments.min(axis=1) - grow, segments.max(axis=1) + grow])
+    return segments, half_widths, boxes
+
+
+def _along_line(segment, owner, scene):
+    """Whether a leader segment runs along its own stick or a gridline."""
+    return _along_own_stick(segment, owner, scene) or _along_gridline(segment, owner, scene)
+
+
+def _along_gridline(segment, owner, scene):
+    """Whether a leader segment (start, anchor; display), beyond its marker as drawn, comes
+    within a gridline's half width (see _gridlines()) at under _GRIDLINE_ANGLE to it. Crossing a
+    gridline at a larger angle is fine."""
+    if scene.gridlines is None or not len(scene.gridlines[0]):
+        return False
+    outline, growth, _zones = (scene.own or {}).get(owner, (None, 0.0, []))
+    start, anchor = segment
+    t = 0.0
+    if outline is not None:
+        t = _exit_fraction(anchor, start - anchor, outline, growth - scene.margin)
+    if t >= 1:  # the whole leader is within the marker
+        return False
+    p = anchor + t * (start - anchor)
+    d = start - p
+    length = np.hypot(*d)
+    lines, half_widths, boxes = scene.gridlines
+    lo, hi = np.minimum(p, start), np.maximum(p, start)
+    nearby = np.all((boxes[:, :2] <= hi) & (boxes[:, 2:] >= lo), axis=1)
+    lines, half_widths = lines[nearby], half_widths[nearby]
+    # the gridlines in the leader's frame: x along it from 0 to length, y across it
+    along, across = (lines - p) @ d / length, (lines - p) @ (-d[1], d[0]) / length
+    dx, dy = along[:, 1] - along[:, 0], across[:, 1] - across[:, 0]
+    parallel = np.abs(dy) < np.tan(np.radians(_GRIDLINE_ANGLE)) * np.abs(dx)
+    along, across, dx, dy, half = (a[parallel] for a in (along, across, dx, dy, half_widths))
+    # each gridline segment's part beside the leader, and its y at that part's ends
+    x0, x1 = np.maximum(along.min(axis=1), 0), np.minimum(along.max(axis=1), length)
+    y0, y1 = (across[:, 0] + (x - along[:, 0]) * dy / dx for x in (x0, x1))
+    nearest = np.where(y0 * y1 < 0, 0, np.minimum(np.abs(y0), np.abs(y1)))
+    return bool(np.any((x0 <= x1) & (nearest < half)))
 
 
 def _along_own_stick(segment, owner, scene):

@@ -14,7 +14,7 @@ from ..._geometry import resolve_left_quadrant as _left_quadrant
 from ..._geometry import resolve_taylor_scale as _check_options
 from ..._text import text_polar
 from ...axes import _check_axes_sizes
-from ...labels import _OBSTACLE_GID
+from ...labels import _GRIDLINE_GID, _OBSTACLE_GID
 from ...markerstick import _FONTSIZE_ATTR
 
 _OPTIONS_ATTR = '_mmd_taylor_options'  # on ax_polar, read by add_markerstick()
@@ -325,6 +325,7 @@ def _draw_gridlines(ax, left_quadrant, star_r, r_max, msd_ticks, rmsd_radii, gri
             linestyle=grid_info["cc_radials_ls"],
             linewidth=grid_info["cc_radials_lw"],
             zorder=grid_info["cc_radials_zo"],
+            gid=_GRIDLINE_GID,
         )
     theta = np.linspace(0, np.pi if left_quadrant else np.pi / 2, 361)
     for rho in msd_ticks[(msd_ticks > 0) & (msd_ticks < r_max)]:  # r_max: the outer arc
@@ -335,6 +336,7 @@ def _draw_gridlines(ax, left_quadrant, star_r, r_max, msd_ticks, rmsd_radii, gri
             linestyle=grid_info["msd_circles_ls"],
             linewidth=grid_info["msd_circles_lw"],
             zorder=grid_info["msd_circles_zo"],
+            gid=_GRIDLINE_GID,
         )
     t = np.linspace(0, np.pi, 1441)  # upper half of each circle; the rest is below the axis
     for radius in rmsd_radii:
@@ -346,6 +348,7 @@ def _draw_gridlines(ax, left_quadrant, star_r, r_max, msd_ticks, rmsd_radii, gri
             linestyle=grid_info["rmsd_circles_ls"],
             linewidth=grid_info["rmsd_circles_lw"],
             zorder=grid_info["rmsd_circles_zo"],
+            gid=_GRIDLINE_GID,
         )
     return drawn
 
