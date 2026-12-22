@@ -464,11 +464,23 @@ def _resolve_bokeh_style(markerstick_style: Mapping[str, Any] | None) -> dict[st
     marker_sub = raw.pop('marker', {}) if isinstance(raw.get('marker'), Mapping) else {}
     stick_sub = raw.pop('stick', {}) if isinstance(raw.get('stick'), Mapping) else {}
 
+    flat_keys = {'marker', 'color', 'alpha', 'filled', 'size', 'markersize'}
+    flat_keys |= {'fill_color', 'facecolors', 'facecolor', 'marker_line_width', 'linewidths'}
+    flat_keys |= {'line_width', 'linewidth', 'lw', 'line_dash', 'linestyle'}
+    marker_keys = {'marker', 'facecolors', 'facecolor', 'linewidths'}
+    stick_keys = {'line_dash', 'linestyle', 'linewidth', 'lw'}
+    unsupported = sorted(
+        (set(raw) - flat_keys) | (set(marker_sub) - marker_keys) | (set(stick_sub) - stick_keys)
+    )
+    if unsupported:
+        raise ValueError(f'markerstick_style keys not supported by Bokeh backend: {unsupported}')
+
     marker_raw = str(marker_sub.get('marker', raw.get('marker', 'circle')))
     marker = _MPL_MARKER_MAP.get(marker_raw, marker_raw)
+    if marker not in MarkerType:
+        raise ValueError(f'marker {marker_raw!r} is not supported by the Bokeh backend')
 
-    color_raw = raw.get('color', 'red')
-    color = _MPL_COLOR_MAP.get(color_raw, color_raw) if isinstance(color_raw, str) else color_raw
+    color = to_hex(raw.get('color', 'red'), keep_alpha=True)
 
     dash_raw = stick_sub.get(
         'line_dash',
