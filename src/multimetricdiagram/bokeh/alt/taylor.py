@@ -239,6 +239,8 @@ def add_markersticks(
             ('CC', '@CC{0.000}'),
             ('n', '@n'),
         ]
+    if options['patternonly']:
+        metric_tooltips = [t for t in metric_tooltips if not t[0].startswith(('RMSD', 'MB'))]
     return _render_markersticks(
         fig,
         metrics_list,
