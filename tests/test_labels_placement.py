@@ -2,6 +2,7 @@ from functools import partial
 
 import numpy as np
 import pytest
+from matplotlib.lines import Line2D
 from matplotlib.transforms import Affine2D
 
 import multimetricdiagram as mmd
@@ -397,6 +398,7 @@ def test_leader_keeps_clear_of_its_own_stick():
                 ax, _mmd_at(90, 0.4, 0.2), label_info={"text": "Label A", "position": None}
             )  # on its marker, so it moves; the stick runs right
             mp.setattr(labels_module, "_candidate_shifts", _along_then_off_spots(result.stick))
+            mp.setattr(labels_module, "_along_gridline", lambda *args: False)  # tested below
             if not rule:
                 mp.setattr(labels_module, "_along_own_stick", lambda *args: False)
             ((_label, leader),) = mmd.adjust_markerstick_labels(ax, [result])
@@ -406,3 +408,56 @@ def test_leader_keeps_clear_of_its_own_stick():
     assert angle < 1 and gap < 0
     angle, gap, margin = place(rule=True)
     assert angle > 60 and gap >= margin - 0.01
+
+
+# --- a leader line must not run along a gridline -------------------------------------------
+
+
+def _spots_above(bbox, anchor, axes_bbox, _gap_min, _gap_max):
+    """A stand-in for _candidate_shifts(): two ring spots, nearest first: straight above the
+    marker, then up and to the side, farther out; no grid."""
+    half = np.array([bbox.width, bbox.height]) / 2
+    out = 0.06 * axes_bbox.width + half[1]
+    spots = anchor + np.array([(0, out), (-1.5 * out - half[0], out)])
+    return spots - half - (bbox.x0, bbox.y0), np.zeros((0, 2))
+
+
+@pytest.mark.parametrize("visible", [True, False])
+def test_leader_does_not_run_along_a_gridline(monkeypatch, visible):
+    # marker on the vertical MSD = OSD line: a leader line straight up would be hidden by it
+    monkeypatch.setattr(labels_module, "_candidate_shifts", _spots_above)
+    _fig, ax, _l, artists = mmd.make_fig_axes([], return_artists=True)
+    for line in artists["vertical_line"]:
+        line.set_visible(visible)
+    result = mmd.add_markerstick(
+        ax, _mmd_at(90, 0.4, 0.2), label_info={"text": "Label A", "position": None}
+    )
+    ((_label, leader),) = mmd.adjust_markerstick_labels(ax, [result])
+    start, anchor = ax.transData.transform(leader.get_xydata())
+    from_vertical = np.degrees(np.arctan2(abs(start[0] - anchor[0]), start[1] - anchor[1]))
+    if visible:
+        assert from_vertical >= labels_module._GRIDLINE_ANGLE
+    else:
+        assert from_vertical < 1  # a hidden line is not avoided
+
+
+@pytest.mark.parametrize("angle, along", [(0, True), (10, True), (20, False), (90, False)])
+def test_leader_may_cross_a_gridline_but_not_run_along_it(angle, along):
+    gridlines = (
+        np.array([[(0.0, -50.0), (0.0, 50.0)]]),
+        np.array([2.0]),
+        np.array([(-2.0, -52.0, 2.0, 52.0)]),
+    )
+    scene = EMPTY_SCENE._replace(gridlines=gridlines)
+    direction = np.array([np.sin(np.radians(angle)), np.cos(np.radians(angle))])
+    segment = np.array([10 * direction, -10 * direction])
+    assert labels_module._along_gridline(segment, 0, scene) == along
+    assert not labels_module._along_gridline(segment + (30, 0), 0, scene)  # well clear of it
+
+
+@pytest.mark.parametrize("make", [mmd.make_fig_axes, mmd.alt.taylor.make_fig_axes])
+def test_gridlines_are_tagged(make):
+    _fig, ax, *_rest = make([])
+    tagged = [a for a in ax.get_children() if a.get_gid() == labels_module._GRIDLINE_GID]
+    assert len(tagged) > 5
+    assert all(isinstance(a, Line2D) and a.get_color() != "white" for a in tagged)
