@@ -1,5 +1,6 @@
 from functools import partial
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 from matplotlib.lines import Line2D
@@ -461,3 +462,122 @@ def test_gridlines_are_tagged(make):
     tagged = [a for a in ax.get_children() if a.get_gid() == labels_module._GRIDLINE_GID]
     assert len(tagged) > 5
     assert all(isinstance(a, Line2D) and a.get_color() != "white" for a in tagged)
+
+
+def _spots_toward(direction):
+    """A stand-in for _candidate_shifts(): two ring spots, nearest first: one whose leader line
+    would point along direction (a display unit vector from the marker), then one 45 degrees
+    off it, farther out; no grid."""
+
+    def spots(bbox, anchor, axes_bbox, _gap_min, _gap_max):
+        half = np.array([bbox.width, bbox.height]) / 2
+        out = 0.05 * axes_bbox.width + np.hypot(*half)
+        c, s = np.cos(np.radians(45)), np.sin(np.radians(45))
+        turned = np.array(
+            [c * direction[0] - s * direction[1], s * direction[0] + c * direction[1]]
+        )
+        centers = anchor + np.array([direction * out, turned * 1.3 * out])
+        return centers - half - (bbox.x0, bbox.y0), np.zeros((0, 2))
+
+    return spots
+
+
+def _leader_angle(ax, monkeypatch, result, direction):
+    """Angle (deg) between direction and the leader line of result's moved label, with
+    candidate spots from _spots_toward(direction)."""
+    monkeypatch.setattr(labels_module, "_candidate_shifts", _spots_toward(direction))
+    ((_label, leader),) = mmd.adjust_markerstick_labels(ax, [result])
+    start, anchor = ax.transData.transform(leader.get_xydata())
+    d = (start - anchor) / np.hypot(*(start - anchor))
+    return np.degrees(np.arccos(np.clip(d @ direction, -1, 1)))
+
+
+def _unit(v):
+    return v / np.hypot(*v)
+
+
+@pytest.mark.parametrize("visible", [True, False])
+def test_leader_does_not_run_along_a_circle(monkeypatch, visible):
+    # marker on the r = 0.6 circle; the first spot's leader line would follow its tangent
+    _fig, ax, _l, artists = mmd.make_fig_axes([], return_artists=True)
+    for line in artists["circular_gridlines"]:
+        line.set_visible(visible)
+    theta = np.radians(60)
+    result = mmd.add_markerstick(ax, _mmd_at(60, 0.6), label_info={"text": "A", "position": None})
+    ax.figure.draw_without_rendering()
+    ends = ax.transData.transform([(theta - 0.01, 0.6), (theta + 0.01, 0.6)])
+    angle = _leader_angle(ax, monkeypatch, result, _unit(ends[1] - ends[0]))
+    if visible:
+        assert angle >= labels_module._GRIDLINE_ANGLE
+    else:
+        assert angle < 10  # a hidden circle is not avoided
+
+
+@pytest.mark.parametrize("visible", [True, False])
+def test_leader_does_not_run_along_a_taylor_cc_radial(monkeypatch, visible):
+    # marker on the CC = 0.8 radial; the first spot's leader line would run out along it
+    metrics = _taylor_metrics(0.8, 0.8, 0.02)
+    _fig, ax, _l, artists = taylor.make_fig_axes([metrics], return_artists=True)
+    for line in artists["cc_radials"]:
+        line.set_visible(visible)
+    result = taylor.add_markerstick(ax, metrics, label_info={"text": "A", "position": None})
+    ax.figure.draw_without_rendering()
+    theta = np.arccos(0.8)
+    ends = ax.transData.transform([(theta, 0.8), (theta, 1.0)])
+    angle = _leader_angle(ax, monkeypatch, result, _unit(ends[1] - ends[0]))
+    if visible:
+        assert angle >= labels_module._GRIDLINE_ANGLE
+    else:
+        assert angle < 10  # a hidden radial is not avoided
+
+
+@pytest.mark.parametrize("offset, along", [(0.0, True), (1.9, True), (2.1, False)])
+def test_along_a_gridline_means_within_its_half_width(offset, along):
+    # a leader line parallel to a gridline of half width 2 (display units)
+    gridlines = (
+        np.array([[(0.0, -50.0), (0.0, 50.0)]]),
+        np.array([2.0]),
+        np.array([(-2.0, -52.0, 2.0, 52.0)]),
+    )
+    scene = EMPTY_SCENE._replace(gridlines=gridlines)
+    segment = np.array([(offset, 10.0), (offset, -10.0)])
+    assert labels_module._along_gridline(segment, 0, scene) == along
+
+
+def test_gridline_half_widths_follow_line_widths():
+    fig, ax = plt.subplots()
+    tag = labels_module._GRIDLINE_GID
+    ax.plot([0, 1], [0, 0], linewidth=2, gid=tag)
+    ax.plot([0, 1], [1, 1], linewidth=2, gid=tag, visible=False)  # hidden: skipped
+    ax.plot([0, 1], [2, 2], linewidth=0, gid=tag)  # zero width: skipped
+    ax.plot([0, 1], [3, 3], linewidth=2)  # not tagged: skipped
+    renderer = fig.canvas.get_renderer()
+    segments, half_widths, boxes = labels_module._gridlines(ax, 0.7, renderer)
+    half = ((2 + 0.7) / 2 + labels_module._GRIDLINE_GAP_PT) * fig.dpi / 72
+    assert len(segments) == 1
+    assert half_widths == pytest.approx([half])
+    xy = ax.transData.transform([(0, 0), (1, 0)])
+    assert boxes[0] == pytest.approx([*(xy.min(axis=0) - half), *(xy.max(axis=0) + half)])
+    plt.close(fig)
+
+
+def test_leader_part_inside_its_marker_is_ignored():
+    # a gridline through the marker (a 10 x 10 square at the origin): only the leader line's
+    # part beyond the marker counts
+    gridlines = (
+        np.array([[(0.0, -50.0), (0.0, 50.0)]]),
+        np.array([2.0]),
+        np.array([(-2.0, -52.0, 2.0, 52.0)]),
+    )
+    square = np.array([(-5.0, -5.0), (5.0, -5.0), (5.0, 5.0), (-5.0, 5.0)])
+    scene = EMPTY_SCENE._replace(gridlines=gridlines, own={0: (square, 0.0, [])})
+    assert not labels_module._along_gridline(np.array([(0.0, 4.0), (0.0, 0.0)]), 0, scene)
+    assert labels_module._along_gridline(np.array([(0.0, 30.0), (0.0, 0.0)]), 0, scene)
+
+
+def test_white_cc_contours_and_unit_circle_are_not_gridlines():
+    _fig, _ax, _l, artists = mmd.make_fig_axes([], outer_ring=True, return_artists=True)
+    tag = labels_module._GRIDLINE_GID
+    assert artists["unit_circle"].get_gid() != tag
+    assert all(contours.get_gid() != tag for contours in artists["cc_contours"])
+    assert artists["vertical_line"][0].get_gid() == tag
