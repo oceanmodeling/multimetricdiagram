@@ -278,7 +278,8 @@ def _render_markersticks(
             )
         _attach_colorbar(polar, active_cmap, alpha=resolved_style['alpha'])
         color_spec = {'field': '_color_value', 'transform': active_cmap.mapper}
-        if not (isinstance(color_by, str) and color_by in cds_keys):
+        shown = {field.partition('{')[0] for _, field in metric_tooltips}
+        if not (isinstance(color_by, str) and f'@{color_by}' in shown):
             tip_label = active_cmap.label or 'Value'
             extra_tooltips.insert(0, (tip_label, '@_color_value{0.000}'))
 
